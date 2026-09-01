@@ -1,0 +1,13 @@
+framework,configuration,seed,test_accuracy
+PyTorch,baseline,9015,0.6842105263157895
+PyTorch,baseline,9016,0.6754385964912281
+PyTorch,baseline,9017,0.6929824561403509
+PyTorch,modified_hp3,9015,0.7280701754385965
+PyTorch,modified_hp3,9016,0.7280701754385965
+PyTorch,modified_hp3,9017,0.7017543859649122
+TensorFlow,baseline,9015,0.6842105263157895
+TensorFlow,baseline,9016,0.7017543859649122
+TensorFlow,baseline,9017,0.7017543859649122
+TensorFlow,modified_hp3,9015,0.7017543859649122
+TensorFlow,modified_hp3,9016,0.7192982456140351
+TensorFlow,modified_hp3,9017,0.7368421052631579

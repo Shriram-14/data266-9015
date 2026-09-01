@@ -16,13 +16,6 @@ housepricedata.csv
 HW1/README.md
 HW1/requirements.txt
 
-# Files the notebooks write when they run; the numbers are reported in METRICS.md
-# and the figures are in the notebook outputs.
-HW1/*.png
-HW1/nn_run_metrics.csv
-HW1/nn_summary_metrics.csv
-HW1/cuda_timings.csv
-
 # Compiled CUDA binary and profiler reports.
 HW1/matmul
 HW1/*.nsys-rep
