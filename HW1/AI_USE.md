@@ -34,10 +34,10 @@ though it existed right next to the notebook.
 
 **What did I change, and why does my version work?**
 
-I stopped constructing the path in Python and now compile and run through the shell, with
-`./matmul`. The `./` makes it a path instead of a bare command name, so it always refers to
-the binary I just built. While fixing that I also hit a second problem caused by the same
-cell: it filtered the captured output down to the numeric rows, so when the run failed there
-was nothing left to read and the next cell died with `EmptyDataError: No columns to parse
-from file` instead of showing the real error. I now print `stderr` and keep `stdout` as the
-table, so a failure shows its own message.
+I stopped constructing the path in Python and now invoke it as the relative path `./matmul`.
+The `./` makes it a path rather than a bare command name, so `subprocess` runs the binary I
+just built instead of looking it up on `PATH`. While fixing that I also hit a second problem
+caused by the same cell: it filtered the captured output down to the numeric rows, so when the
+run failed there was nothing left to read and the next cell died with `EmptyDataError: No
+columns to parse from file` instead of showing the real error. I now print `stderr` and keep
+`stdout` as the table, so a failure shows its own message.
