@@ -20,3 +20,22 @@ $ nvprof ./matmul 1024
 GPU activities:   69.90%  19.224ms   4  4.8061ms  matmul_tiled(float const *, float const *, float*, int)
                   22.25%   6.1177ms  8  764.71us  [CUDA memcpy HtoD]
                    7.85%   2.1591ms  3  719.69us  [CUDA memcpy DtoH]
+
+NN accuracy (from executed neural_networks.ipynb):
+PyTorch baseline seed=9015: 0.6842
+PyTorch baseline seed=9016: 0.6754
+PyTorch baseline seed=9017: 0.6930
+PyTorch modified_hp3 seed=9015: 0.7281
+PyTorch modified_hp3 seed=9016: 0.7281
+PyTorch modified_hp3 seed=9017: 0.7018
+TensorFlow baseline seed=9015: 0.6842
+TensorFlow baseline seed=9016: 0.7018
+TensorFlow baseline seed=9017: 0.7018
+TensorFlow modified_hp3 seed=9015: 0.7018
+TensorFlow modified_hp3 seed=9016: 0.7193
+TensorFlow modified_hp3 seed=9017: 0.7368
+
+[earlier attempt — resolved]
+subprocess.run([str(binary)], check=True)
+FileNotFoundError: [Errno 2] No such file or directory: 'matmul'
+# Fixed by invoking as ./matmul (relative path, not PATH lookup).
