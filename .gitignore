@@ -5,7 +5,25 @@ venv/
 *.py[cod]
 .DS_Store
 
-# Compiled CUDA binary and profiler reports; the source and the timings are committed.
+# Course demos and templates that live in this working folder but are not my submission.
+Cuda_Demo.ipynb
+Demo_Week_1_CUDA.ipynb
+demo1_Simple_NN.ipynb
+homework-template.ipynb
+housepricedata.csv
+/diabetes.csv
+/README.md
+HW1/README.md
+HW1/requirements.txt
+
+# Files the notebooks write when they run; the numbers are reported in METRICS.md
+# and the figures are in the notebook outputs.
+HW1/*.png
+HW1/nn_run_metrics.csv
+HW1/nn_summary_metrics.csv
+HW1/cuda_timings.csv
+
+# Compiled CUDA binary and profiler reports.
 HW1/matmul
 HW1/*.nsys-rep
 HW1/*.sqlite
