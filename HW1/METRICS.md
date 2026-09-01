@@ -64,3 +64,24 @@ plus three timed repetitions:
 | `matmul_tiled` | 69.90% | 19.224 ms | 4 |
 | `[CUDA memcpy HtoD]` | 22.25% | 6.118 ms | 8 |
 | `[CUDA memcpy DtoH]` | 7.85% | 2.159 ms | 3 |
+
+## Error / failure analysis
+
+Training behaviour: the baseline overfits. Its validation loss bottoms out at epoch 10 in
+PyTorch and epoch 6 in TensorFlow and then rises while training loss keeps falling. The
+modified model at lr 0.0003 avoids that, reaching its minimum late in the run at epochs 28
+and 21 and finishing with a much smaller validation − training gap, 0.0585 and 0.0677
+against 0.1260 and 0.1656.
+
+CUDA numerical correctness: every size matched the CPU result to within 4.3e-6. The error
+grows with N because more floating-point additions accumulate per output element. A kernel
+that was fast but wrong would be caught by this check rather than reported as a speedup.
+
+Non-determinism and limitations: the two frameworks are not expected to agree even at equal
+seed values, because their initialisers and optimizer implementations differ. With 114 test
+rows a single row is about 0.9% of accuracy, so differences of a point or two should not be
+over-interpreted. The CUDA numbers are one measurement on one Colab T4.
+
+A failure I actually hit: `FileNotFoundError: 'matmul'` when running the compiled binary as a
+bare command name, fixed by invoking `./matmul` so it resolves as a relative path instead of
+a `PATH` lookup. Written up in AI_USE.md.
