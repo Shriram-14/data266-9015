@@ -8,7 +8,7 @@ $ uv run --python 3.11 --with-requirements requirements.txt jupyter nbconvert --
 
 [2026-08-31 19:28:26 PDT]
 cuda.ipynb executed on Colab, Tesla T4, sm_75, CUDA 12.8
-$ nvcc -O3 -std=c++17 -arch=sm_75 sample_data/matmul.cu -o matmul
+$ nvcc -O3 -std=c++17 -arch=sm_75 matmul.cu -o matmul
 $ ./matmul
 GPU: Tesla T4, tile size 16
 matrix_size,blocks_x,blocks_y,threads_x,threads_y,cpu_ms,h2d_ms,kernel_ms,d2h_ms,gpu_total_ms,end_to_end_speedup,max_abs_error,correct
