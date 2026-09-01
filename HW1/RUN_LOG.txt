@@ -1,0 +1,22 @@
+DATA 266 HW1 — run log — Shriram Dundigalla (SID4 9015)
+
+[2026-08-31 19:08:29 PDT]
+$ uv run --python 3.11 --with-requirements requirements.txt jupyter nbconvert --to notebook --execute --inplace neural_networks.ipynb
+[NbConvertApp] Converting notebook neural_networks.ipynb to notebook
+[IPKernelApp] WARNING | Kernel is running over TCP without encryption. All communication (including code and outputs) is sent in plain text and is susceptible to eavesdropping. Use IPC transport or launch with kernel manager-provisioned CurveZMQ keys to enable transport encryption.
+[NbConvertApp] Writing 437983 bytes to neural_networks.ipynb
+
+[2026-08-31 19:28:26 PDT]
+cuda.ipynb executed on Colab, Tesla T4, sm_75, CUDA 12.8
+$ nvcc -O3 -std=c++17 -arch=sm_75 sample_data/matmul.cu -o matmul
+$ ./matmul
+GPU: Tesla T4, tile size 16
+matrix_size,blocks_x,blocks_y,threads_x,threads_y,cpu_ms,h2d_ms,kernel_ms,d2h_ms,gpu_total_ms,end_to_end_speedup,max_abs_error,correct
+256,16,16,16,16,6.643,0.151,0.112,0.102,0.366,18.169,3.57628e-07,PASS
+1024,64,64,16,16,326.400,1.679,5.790,1.034,8.503,38.385,1.3113e-06,PASS
+4096,256,256,16,16,22099.775,30.960,190.140,16.232,237.332,93.118,4.29153e-06,PASS
+
+$ nvprof ./matmul 1024
+GPU activities:   69.90%  19.224ms   4  4.8061ms  matmul_tiled(float const *, float const *, float*, int)
+                  22.25%   6.1177ms  8  764.71us  [CUDA memcpy HtoD]
+                   7.85%   2.1591ms  3  719.69us  [CUDA memcpy DtoH]
