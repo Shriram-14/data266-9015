@@ -1,0 +1,11 @@
+__pycache__/
+.ipynb_checkpoints/
+.venv/
+venv/
+*.py[cod]
+.DS_Store
+
+# Compiled CUDA binary and profiler reports; the source and the timings are committed.
+HW1/matmul
+HW1/*.nsys-rep
+HW1/*.sqlite
