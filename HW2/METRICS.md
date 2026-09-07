@@ -1,4 +1,4 @@
-# HW2 metrics — Shriram Dundigalla (SID4 9015, SEED 9015)
+# HW2 metrics — Shriram Dundigalla (SJSU ID 019099015)
 
 Every number here comes from the notebook runs committed in this folder. `RUN_LOG.txt` holds
 the raw console output the tables were read from.

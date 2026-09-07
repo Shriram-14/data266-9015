@@ -1,4 +1,4 @@
-RUN_LOG.txt - DATA 266 HW2 - Shriram Dundigalla (SID4 9015)
+RUN_LOG.txt - DATA 266 HW2 - Shriram Dundigalla (SJSU ID 019099015)
 
 Console output captured from the committed notebook runs. All three notebooks were
 executed in Google Colab with Runtime > Run all; Part 3 on a GPU runtime, Parts 1

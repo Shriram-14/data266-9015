@@ -1,4 +1,4 @@
-# AI use — Shriram Dundigalla, HW2
+# AI use — Shriram Dundigalla (SJSU ID 019099015), HW2
 
 **Which parts did I use an assistant for, and which did I write myself?**
 

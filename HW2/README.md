@@ -1,6 +1,6 @@
 # DATA 266 HW2 — Shriram Dundigalla
 
-SID4 = 9015, SEED = 9015.
+SJSU ID 019099015.
 
 ## Files
 
