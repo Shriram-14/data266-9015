@@ -1,0 +1,308 @@
+RUN_LOG.txt - DATA 266 HW2 - Shriram Dundigalla (SID4 9015)
+
+Console output captured from the committed notebook runs. All three notebooks were
+executed in Google Colab with Runtime > Run all; Part 3 on a GPU runtime, Parts 1
+and 2 on CPU. Nothing here is retyped: this file is generated from the output cells
+stored in the .ipynb files in this folder. Progress bars, ANSI colour codes and
+Hugging Face Hub transfer chatter are dropped; everything else is verbatim.
+
+==============================================================================
+Part 1 - Word2Vec fine-tuning (Colab, CPU runtime)
+file: part1_word2vec.ipynb
+==============================================================================
+
+--- In [3] ---
+gensim version: 4.4.0
+
+--- In [4] ---
+Downloading pretrained model, please wait...
+[==================================================] 100.0% 1662.8/1662.8MB downloaded
+Done. Vocabulary size: 3000000
+
+--- In [5] ---
+=== Nearest neighbors BEFORE fine-tuning ===
+      Word    Neighbor  Cosine Similarity
+0     cast       casts              0.722
+1     cast     casting              0.719
+2     cast        Cast              0.664
+3    score     scoring              0.720
+4    score      scores              0.660
+5    score      scored              0.638
+6     plot       plots              0.762
+7     plot        Plot              0.652
+8     plot    plotting              0.633
+9   screen     screens              0.773
+10  screen    onscreen              0.612
+11  screen  LCD_screen              0.560
+12  review    reviewed              0.663
+13  review   reviewing              0.661
+14  review     reviews              0.638
+
+--- In [8] ---
+Reviews prepared: 5000
+First review, first 12 tokens: ['i', 'rented', 'i', 'am', 'curious-yellow', 'from', 'my', 'video', 'store', 'because', 'of', 'all']
+
+--- In [9] ---
+Seeded 16581 words with pretrained vectors
+Fine-tuning complete.
+
+--- In [10] ---
+=== Nearest neighbors AFTER fine-tuning ===
+      Word      Neighbor  Cosine Similarity
+0     cast       casting              0.694
+1     cast        actors              0.653
+2     cast         cast.              0.636
+3    score        quincy              0.634
+4    score        scores              0.631
+5    score  heavy-handed              0.606
+6     plot         story              0.779
+7     plot     storyline              0.704
+8     plot         plot,              0.659
+9   screen       screen.              0.725
+10  screen       screen,              0.656
+11  screen       screens              0.593
+12  review       review.              0.664
+13  review   collection.              0.614
+14  review       reviews              0.607
+
+--- In [11] ---
+BEFORE fine-tuning:
+      Word    Neighbor  Cosine Similarity
+0     cast       casts              0.722
+1     cast     casting              0.719
+2     cast        Cast              0.664
+3    score     scoring              0.720
+4    score      scores              0.660
+5    score      scored              0.638
+6     plot       plots              0.762
+7     plot        Plot              0.652
+8     plot    plotting              0.633
+9   screen     screens              0.773
+10  screen    onscreen              0.612
+11  screen  LCD_screen              0.560
+12  review    reviewed              0.663
+13  review   reviewing              0.661
+14  review     reviews              0.638
+AFTER fine-tuning:
+      Word      Neighbor  Cosine Similarity
+0     cast       casting              0.694
+1     cast        actors              0.653
+2     cast         cast.              0.636
+3    score        quincy              0.634
+4    score        scores              0.631
+5    score  heavy-handed              0.606
+6     plot         story              0.779
+7     plot     storyline              0.704
+8     plot         plot,              0.659
+9   screen       screen.              0.725
+10  screen       screen,              0.656
+11  screen       screens              0.593
+12  review       review.              0.664
+13  review   collection.              0.614
+14  review       reviews              0.607
+
+--- In [12] ---
+Lower similarity = bigger shift
+     Word  Original vs Fine-tuned Similarity
+4  review                             0.6613
+3  screen                             0.6984
+2    plot                             0.7167
+0    cast                             0.7747
+1   score                             0.8105
+>> Word that shifted the MOST : 'review'
+>> Word that shifted the LEAST: 'score'
+
+--- In [13] ---
+<Figure size 1000x700 with 1 Axes>
+
+==============================================================================
+Part 2 - RAG pipeline (Colab, CPU runtime)
+file: part2_rag_ipynb.ipynb
+==============================================================================
+
+--- In [1] ---
+ERROR: pip's dependency resolver does not currently take into account all the packages that are installed. This behaviour is the source of the following dependency conflicts.
+google-colab 1.0.0 requires requests==2.32.4, but you have requests 2.34.2 which is incompatible.
+google-adk 2.7.1 requires opentelemetry-api<=1.42.1,>=1.39, but you have opentelemetry-api 1.44.0 which is incompatible.
+google-adk 2.7.1 requires opentelemetry-sdk<=1.42.1,>=1.39, but you have opentelemetry-sdk 1.44.0 which is incompatible.
+
+--- In [2] ---
+/tmp/ipykernel_669/1135543584.py:10: DeprecationWarning: `langchain-community` is being sunset and is no longer actively maintained. See https://github.com/langchain-ai/langchain-community/issues/674 for details and migration guidance toward standalone integration packages.
+  from langchain_community.document_loaders import WebBaseLoader
+WARNING:langchain_community.utils.user_agent:USER_AGENT environment variable not set, consider setting it to identify your requests.
+All imports loaded fine.
+
+--- In [3] ---
+Loaded: Inception                  54993 chars
+Loaded: The Matrix                 62888 chars
+Loaded: Titanic (1997 film)        85823 chars
+Loaded: The Dark Knight (film)     74456 chars
+Loaded: Interstellar (film)        46288 chars
+Loaded: Avatar (2009 film)         49628 chars
+Loaded: Jurassic Park (film)      109145 chars
+Loaded: The Godfather              59859 chars
+Loaded: Forrest Gump               38382 chars
+Loaded: Gladiator (2000 film)      30511 chars
+Total documents loaded: 10
+
+--- In [4] ---
+Split 10 documents into 1770 chunks
+Example chunk:
+ 2010 film by Christopher Nolan
+This article is about the 2010 film. For the self-similarity concept, see Recursion. For other uses, see Inception (disambiguation).
+
+--- In [5] ---
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+WARNING:huggingface_hub.utils._http:Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Vector store ready with 1770 chunks. Retriever set to k=3.
+
+--- In [6] ---
+Loading local model (downloads ~1GB the first time)...
+[transformers] The tied weights mapping and config for this model specifies to tie shared.weight to lm_head.weight, but both are present in the checkpoints with different values, so we will NOT tie them. You should update the config with `tie_word_embeddings=False` to silence this warning.
+Model loaded.
+Pipeline built: prompt + retriever + local LLM wired manually.
+
+--- In [7] ---
+==========================================================================================
+Q1: How many dream levels are there in Inception?
+------------------------------------------------------------------------------------------
+RETRIEVED CHUNKS (top 3):
+  [rank 1] (source: Inception) The film's title has been colloquialized as the word inception and the splinter suffix -ception, which refer to layering, nesting, or recursion, in reference to the movie's key element of a "dream wit...
+  [rank 2] (source: Inception) In Inception, Nolan wanted to explore "the idea of people sharing a dream space... That gives you the ability to access somebody's unconscious mind. What would that be used and abused for?" The majori...
+  [rank 3] (source: Inception) Initially, Christopher Nolan wrote an 80-page treatment about dream-stealers. Nolan had originally envisioned Inception as a horror film, but eventually wrote it as a heist film even though he found t...
+------------------------------------------------------------------------------------------
+FINAL ANSWER: I don't know
+==========================================================================================
+Q2: Who directed the 1997 film Titanic?
+------------------------------------------------------------------------------------------
+RETRIEVED CHUNKS (top 3):
+  [rank 1] (source: Titanic (1997 film)) Titanic is a 1997 American epic historical romance film written and directed by James Cameron. Incorporating both historical and fictional aspects, it is based on accounts of the sinking of RMS Titani...
+  [rank 2] (source: Titanic (1997 film)) Titanic premiered at the Tokyo International Film Festival on November 1, 1997, and was released in the United States on December 19. It was distributed by Paramount Pictures in the United States and ...
+  [rank 3] (source: Titanic (1997 film)) In 1998, the Chinese president Jiang Zemin praised the film during an address to the National People's Congress in order to demonstrate his endorsement of Western cultural imports. In 2025, The Hollyw...
+------------------------------------------------------------------------------------------
+FINAL ANSWER: James Cameron
+==========================================================================================
+Q3: In what year was The Matrix released?
+------------------------------------------------------------------------------------------
+RETRIEVED CHUNKS (top 3):
+  [rank 1] (source: The Matrix) The Matrix is considered to be among the greatest science fiction films of all time. In 2012, it was selected for preservation in the United States National Film Registry by the Library of Congress fo...
+  [rank 2] (source: The Matrix) The Matrix is a 1999 science fiction action film written and directed by the Wachowskis. The first installment in the Matrix film series, it stars Keanu Reeves, Laurence Fishburne, Carrie-Anne Moss, H...
+  [rank 3] (source: The Matrix) along with the two sequels as The Complete Matrix Trilogy. It was also released on 4K HDR Blu-ray on May 22, 2018. The film as part of The Matrix Trilogy was released on 4K Ultra HD Blu-ray on October...
+------------------------------------------------------------------------------------------
+FINAL ANSWER: 1999
+==========================================================================================
+Q4: What novel is The Godfather based on?
+------------------------------------------------------------------------------------------
+RETRIEVED CHUNKS (top 3):
+  [rank 1] (source: The Godfather) The Godfather is a 1972 American epic gangster film directed by Francis Ford Coppola, who co-wrote the screenplay with Mario Puzo based on Puzo's best-selling 1969 novel. The film features an ensemble...
+  [rank 2] (source: The Godfather) Music Main article: The Godfather (soundtrack)...
+  [rank 3] (source: The Godfather) The GodfatherTheatrical release posterDirected byFrancis Ford CoppolaScreenplay by Mario Puzo Francis Ford Coppola Based onThe Godfatherby Mario PuzoProduced byAlbert S. RuddyStarring Marlon Brando Al...
+------------------------------------------------------------------------------------------
+FINAL ANSWER: Mario Puzo
+==========================================================================================
+Q5: Who played the lead role of Maximus in Gladiator?
+------------------------------------------------------------------------------------------
+RETRIEVED CHUNKS (top 3):
+  [rank 1] (source: Gladiator (2000 film)) Gladiator is a 2000 epic action adventure drama film directed by Ridley Scott and written by David Franzoni, John Logan, and William Nicholson from a story by Franzoni. It stars Russell Crowe, Joaquin...
+  [rank 2] (source: Gladiator (2000 film)) Pruss, Douglas Wick and Lucy Fisher. The costume designer Janty Yates and the production designer Arthur Max—both of whom worked on Gladiator—returned for the sequel. The story of the film centers on ...
+  [rank 3] (source: Gladiator (2000 film)) seizes the throne. Reduced to a slave, Maximus becomes a gladiator and rises through the ranks of the arena, determined to avenge the murders of his family and the emperor....
+------------------------------------------------------------------------------------------
+FINAL ANSWER: Russell Crowe
+
+--- In [8] ---
+Bigger config produced 921 chunks (was 1770)
+==========================================================================================
+QUESTION: How many dream levels are there in Inception?
+--- ORIGINAL (chunk 500 / overlap 50) ---
+  [rank 1] The film's title has been colloquialized as the word inception and the splinter suffix -ception, which refer to layering, nesting, or recursion, in re...
+  [rank 2] In Inception, Nolan wanted to explore "the idea of people sharing a dream space... That gives you the ability to access somebody's unconscious mind. W...
+  [rank 3] Initially, Christopher Nolan wrote an 80-page treatment about dream-stealers. Nolan had originally envisioned Inception as a horror film, but eventual...
+  ANSWER: I don't know
+--- BIGGER (chunk 1000 / overlap 100) ---
+  [rank 1] The film's title has been colloquialized as the word inception and the splinter suffix -ception, which refer to layering, nesting, or recursion, in re...
+  [rank 2] Michael Phillips of the Chicago Tribune gave the film 3 out of 4 stars and wrote, "I found myself wishing Inception were weirder, further out [...] th...
+  [rank 3] Nolan first pitched the film to Warner Bros. in 2001, but decided that he needed more experience making large-scale films and embarked on Batman Begin...
+  ANSWER: that he needed more experience making large-scale films
+==========================================================================================
+QUESTION: In what year was The Matrix released?
+--- ORIGINAL (chunk 500 / overlap 50) ---
+  [rank 1] The Matrix is considered to be among the greatest science fiction films of all time. In 2012, it was selected for preservation in the United States Na...
+  [rank 2] The Matrix is a 1999 science fiction action film written and directed by the Wachowskis. The first installment in the Matrix film series, it stars Kea...
+  [rank 3] along with the two sequels as The Complete Matrix Trilogy. It was also released on 4K HDR Blu-ray on May 22, 2018. The film as part of The Matrix Tril...
+  ANSWER: 1999
+--- BIGGER (chunk 1000 / overlap 100) ---
+  [rank 1] The Matrix is a 1999 science fiction action film written and directed by the Wachowskis. The first installment in the Matrix film series, it stars Kea...
+  [rank 2] The Matrix is considered to be among the greatest science fiction films of all time. In 2012, it was selected for preservation in the United States Na...
+  [rank 3] Sequels and adaptations
+Main article: The Matrix (franchise)
+The film's mainstream success led to the making of two sequels, The Matrix Reloaded and T...
+  ANSWER: I don't know
+
+--- In [9] ---
+                                            Question Gold chunk in top-3?  \
+0      How many dream levels are there in Inception?                   No
+1                Who directed the 1997 film Titanic?                  Yes
+2              In what year was The Matrix released?                  Yes
+3              What novel is The Godfather based on?                  Yes
+4  Who played the lead role of Maximus in Gladiator?                  Yes
+  Rank of first good chunk         Answer  Verdict
+0                        -   I don't know    Wrong
+1                        1  James Cameron  Correct
+2                        2           1999  Correct
+3                        1     Mario Puzo  Correct
+4                        1  Russell Crowe  Correct
+Retrieval Success Rate = 4/5 = 0.80
+
+==============================================================================
+Part 3 - Training optimizations (Colab, Tesla T4 GPU runtime)
+file: part3_optimization.ipynb
+==============================================================================
+
+--- In [1] ---
+CUDA available: True
+GPU: Tesla T4
+
+--- In [2] ---
+Fixed setup ready.
+
+--- In [3] ---
+parameters        :  46.2M  ->    185 MB of weights
+gradients         :          ->    185 MB
+weights + grads   :          ->    369 MB
+activations (est) :          ->    738 MB
+activations are 2.0x the weights+gradients total
+
+--- In [4] ---
+(cpu ran 5 steps in 54.41s -> scaled estimate for 100 steps)
+cpu_tensor               time=1088.142s  peak_gpu=n/a  final_loss=0.0103
+gpu_tensor               time=24.884s  peak_gpu=676  final_loss=0.0103
+
+--- In [5] ---
+default_init             time=25.895s  peak_gpu=676  final_loss=0.0103
+xavier_init              time=28.110s  peak_gpu=676  final_loss=0.0104
+
+--- In [6] ---
+no_checkpointing         time=28.174s  peak_gpu=676  final_loss=0.0103
+activation_checkpoint    time=31.625s  peak_gpu=1075  final_loss=0.0103
+
+--- In [7] ---
+grad_accum_off           time=29.446s  peak_gpu=676  final_loss=0.0103
+grad_accum_x8            time=36.188s  peak_gpu=488  final_loss=0.0014
+
+--- In [8] ---
+fp32_baseline            time=32.161s  peak_gpu=676  final_loss=0.0103
+mixed_precision_amp      time= 6.475s  peak_gpu=567  final_loss=0.0103
+
+--- In [9] ---
+              Experiment  Time (s) Peak GPU (MB)  Final Loss
+0             cpu_tensor  1088.142           n/a      0.0103
+1             gpu_tensor    24.884           676      0.0103
+2           default_init    25.895           676      0.0103
+3            xavier_init    28.110           676      0.0104
+4       no_checkpointing    28.174           676      0.0103
+5  activation_checkpoint    31.625          1075      0.0103
+6         grad_accum_off    29.446           676      0.0103
+7          grad_accum_x8    36.188           488      0.0014
+8          fp32_baseline    32.161           676      0.0103
+9    mixed_precision_amp     6.475           567      0.0103
+

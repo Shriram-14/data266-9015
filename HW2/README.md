@@ -10,6 +10,8 @@ SID4 = 9015, SEED = 9015.
 | `part2_rag_ipynb.ipynb` | RAG pipeline over 10 film articles, 5 questions, failure analysis |
 | `part3_optimization.ipynb` | CPU/GPU, init, checkpointing, gradient accumulation, mixed precision |
 | `HW2_writeup.docx` | Written discussion of all three parts |
+| `METRICS.md` | Every reported number, in tables, for all three parts |
+| `RUN_LOG.txt` | Console output from the runs behind the reported numbers |
 | `AI_USE.md` | AI-use appendix |
 
 ## Running the notebooks
