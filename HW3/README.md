@@ -11,7 +11,6 @@ from scratch, with and without a causal mask.
 |---|---|
 | `hw3_prompting_and_attention.ipynb` | The submission. 55 cells, run top to bottom with all outputs and figures saved. |
 | `HW3_findings.pdf` | The findings document, with both heatmaps embedded. |
-| `WALKTHROUGH.md` | Cell-by-cell explanation and anticipated questions, for presenting. |
 | `AI_USE.md` | Disclosure of AI assistance, and one thing it got wrong. |
 
 ## Results
