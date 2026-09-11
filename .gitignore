@@ -20,3 +20,7 @@ HW1/requirements.txt
 HW1/matmul
 HW1/*.nsys-rep
 HW1/*.sqlite
+
+# Course demos shared for HW3 reference, not part of my submission.
+Demo_3_Attention_Mechanism.ipynb
+Prompt_Engineering.ipynb
