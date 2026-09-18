@@ -1,0 +1,54 @@
+HW2.5 RUN LOG
+
+GPU name: NVIDIA GeForce RTX 3060 Laptop GPU
+GPU UUID: GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c
+VRAM: 6144 MiB
+Driver: 596.36
+CUDA: 12.6
+PyTorch: 2.14.0+cu126
+
+PART A
+- Complete nvidia-smi output: nvidia-smi-q.txt
+- GPU UUID recorded in all result files.
+- Power limit was reported as N/A.
+
+PART B
+- Matrix sizes: 1024, 4096, 8192, 16384
+- Precisions: FP32, TF32, FP16, BF16
+- Results: precision_results.csv
+- Figure: figures/precision_throughput.png
+- FP8 attempt: fp8_attempt.txt
+- FP8 result: addmm_cuda was not implemented for Float8_e4m3fn.
+
+PART C
+- Memory-bound operation: FP32 elementwise addition
+- Compute-bound operation: FP16 square matrix multiplication
+- Results: bandwidth_results.csv
+- Figure: figures/arithmetic_intensity.png
+- Measured bandwidth: 269.54 GB/s
+- Nominal bandwidth used: 336.0 GB/s
+
+PART D
+- Batch size: 1
+- Attention head dimension: 64
+- Dtype: torch.float16
+- Naive results: attention_naive_final.csv
+- Fused results: attention_fused_final.csv
+- Comparison: attention_speedup_results.csv
+- Naive boundary: 57,344 succeeded; 61,440 failed
+- Fused boundary: greater than 2,097,152
+- Memory fit: attention_naive_memory_fit.csv
+- Figures: figures/attention_memory.png and figures/attention_latency.png
+
+PART E
+- Workload: FP16 matrix multiplication
+- Matrix size: 8192 x 8192
+- Duration: 20 minutes
+- Sampling interval: 5 seconds
+- Thermal log: thermal_log.csv
+- Thermal summary: thermal_summary.json
+- Figure: figures/thermal_behavior.png
+- Peak throughput: 26.377 TFLOPS
+- Steady-state throughput: 19.252 TFLOPS
+- Steady-state percentage of peak: 72.99%
+- Possible throttle onset: 51.0 seconds

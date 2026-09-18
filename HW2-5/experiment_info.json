@@ -1,0 +1,18 @@
+{
+  "timestamp_utc": "2026-09-18T07:41:45.446608+00:00",
+  "gpu_name": "NVIDIA GeForce RTX 3060 Laptop GPU",
+  "gpu_uuid": "GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c",
+  "driver_version": "596.36",
+  "memory_total_smi": "6144 MiB",
+  "power_limit": "[N/A]",
+  "pytorch_version": "2.14.0+cu126",
+  "torch_cuda_version": "12.6",
+  "python_version": "3.12.10",
+  "operating_system": "Windows-11-10.0.26200-SP0",
+  "cuda_available": true,
+  "tf32_supported": true,
+  "bf16_supported": true,
+  "float8_type_available": true,
+  "compute_capability": "8.6",
+  "vram_bytes_from_torch": 6441926656
+}

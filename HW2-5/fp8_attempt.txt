@@ -1,0 +1,6 @@
+FP8 test on NVIDIA GeForce RTX 3060 Laptop GPU
+GPU UUID: GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c
+Status: failed
+Error: "addmm_cuda" not implemented for 'Float8_e4m3fn'
+
+FP8 was attempted because torch.float8_e4m3fn is available. The test failed with: addmm_cuda not implemented for 'Float8_e4m3fn'. Therefore, FP8 throughput was not reported.

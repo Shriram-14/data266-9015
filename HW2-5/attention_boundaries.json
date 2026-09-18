@@ -1,0 +1,14 @@
+{
+  "gpu_uuid": "GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c",
+  "gpu_vram": "6144 MiB",
+  "naive_boundary": {
+    "largest_tested_success": 57344,
+    "smallest_tested_failure": 61440
+  },
+  "fused_boundary": {
+    "largest_tested_success": 2097152,
+    "smallest_tested_failure": null
+  },
+  "quadratic_coefficient": 3.823262437334086e-06,
+  "memory_intercept_mb": 12.895475622812727
+}

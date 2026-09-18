@@ -1,0 +1,15 @@
+{
+  "gpu_uuid": "GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c",
+  "gpu_name": "NVIDIA GeForce RTX 3060 Laptop GPU",
+  "duration_minutes": 20,
+  "sampling_interval_seconds": 5,
+  "peak_throughput_first_30_seconds_tflops": 26.37662965684251,
+  "steady_state_throughput_final_5_minutes_tflops": 19.2524051856823,
+  "steady_state_as_percent_of_peak": 72.99039125223462,
+  "temperature_min_c": 74.0,
+  "temperature_max_c": 89.0,
+  "graphics_clock_min_mhz": 1230.0,
+  "graphics_clock_max_mhz": 1785.0,
+  "possible_throttle_onset_seconds": 50.96900000004098,
+  "power_limit": "N/A from nvidia-smi"
+}

@@ -1,0 +1,3 @@
+gpu_uuid,operation,arithmetic_intensity_flops_per_byte,measured_bandwidth_gbs,percent_of_nominal_bandwidth,classification,measured_tflops
+GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c,FP32 elementwise addition,0.08333333333333333,269.5429569112898,80.22111812836008,memory-bound,
+GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c,FP16 square matrix multiplication,2730.6666666666665,,,compute-bound,12.388766283523843
