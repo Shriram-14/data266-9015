@@ -7,9 +7,9 @@ VRAM: 6144 MiB
 Step 0: SID4=9015, SEED=9015
 
 Part A: nvidia-smi-q.txt, vendor_specs.md
-Part B: precision_results.csv, precision_plot.png, fp8_attempt.txt, precision_plateaus.csv
+Part B: precision_results.csv, precision_throughput.png, fp8_attempt.txt, precision_plateaus.csv
 Part C: bandwidth_results.csv, arithmetic_intensity.png
-Part D: attention_naive_final.csv, attention_fused_final.csv, attention_speedup_results.csv, attention_peak_memory.png, attention_latency.png, attention_boundaries.json
+Part D: attention_naive_final.csv, attention_fused_final.csv, attention_speedup_results.csv, attention_memory.png, attention_latency.png, attention_boundaries.json
 Part E: thermal_log.csv, thermal_behavior.png, thermal_summary.json
 
 All benchmark rows carry UUID GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c. Power evidence: Current Power Limit                            : 115.00 W; Requested Power Limit                          : N/A; Default Power Limit                            : 115.00 W; Min Power Limit                                : 1.00 W; Max Power Limit                                : 125.00 W; Current Power Limit                            : N/A; Requested Power Limit                          : N/A; Default Power Limit                            : N/A; Min Power Limit                                : N/A; Max Power Limit                                : N/A

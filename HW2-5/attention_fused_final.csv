@@ -1,10 +1,10 @@
 sequence_length,latency_ms,peak_memory_mb,status,error,gpu_uuid,implementation,batch_size,head_dim,dtype
-512,0.27238398790359497,10.3759765625,success,,GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c,fused_scaled_dot_product,1,64,torch.float16
-1024,0.6615039706230164,10.6259765625,success,,GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c,fused_scaled_dot_product,1,64,torch.float16
-2048,1.1868159770965576,11.1259765625,success,,GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c,fused_scaled_dot_product,1,64,torch.float16
-4096,3.1201279163360596,12.1259765625,success,,GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c,fused_scaled_dot_product,1,64,torch.float16
-8192,9.574399948120117,14.1259765625,success,,GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c,fused_scaled_dot_product,1,64,torch.float16
-16384,31.18694305419922,18.1259765625,success,,GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c,fused_scaled_dot_product,1,64,torch.float16
+512,0.18329599499702454,10.3759765625,success,,GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c,fused_scaled_dot_product,1,64,torch.float16
+1024,0.27852800488471985,10.6259765625,success,,GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c,fused_scaled_dot_product,1,64,torch.float16
+2048,0.6287360191345215,11.1259765625,success,,GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c,fused_scaled_dot_product,1,64,torch.float16
+4096,0.7352319955825806,12.1259765625,success,,GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c,fused_scaled_dot_product,1,64,torch.float16
+8192,2.209791898727417,14.1259765625,success,,GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c,fused_scaled_dot_product,1,64,torch.float16
+16384,6.4040961265563965,18.1259765625,success,,GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c,fused_scaled_dot_product,1,64,torch.float16
 65536,57.13100814819336,42.1259765625,success,,GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c,fused_scaled_dot_product,1,64,torch.float16
 81920,89.23442840576172,50.1259765625,success,,GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c,fused_scaled_dot_product,1,64,torch.float16
 98304,130.4647674560547,58.1259765625,success,,GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c,fused_scaled_dot_product,1,64,torch.float16
