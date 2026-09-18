@@ -9,6 +9,6 @@
     "largest_tested_success": 2097152,
     "smallest_tested_failure": null
   },
-  "quadratic_coefficient": 3.823262437334086e-06,
-  "memory_intercept_mb": 12.895475622812727
+  "quadratic_coefficient_mb_per_length_squared": 3.821216476680988e-06,
+  "memory_intercept_mb": 12.158718948525419
 }

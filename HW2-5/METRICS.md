@@ -1,62 +1,58 @@
 # HW2.5 Metrics
 
-GPU: NVIDIA GeForce RTX 3060 Laptop GPU
+GPU: NVIDIA GeForce RTX 3060 Laptop GPU  
+UUID: GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c  
+Step 0: SID4=9015, SEED=9015  
+Driver: 596.36; CUDA runtime: 12.6; VRAM: 6144 MiB
 
-GPU UUID: GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c
+## Part A — Provenance
+Architecture: NVIDIA Ampere (GA106)  
+Memory: GDDR6, 192-bit, 14.0 GT/s, 336.0 GB/s nominal  
+Tensor cores: 3rd generation  
+Reduced precisions: TF32, FP16, BF16; FP8 attempted in software  
+Power-limit lines: Current Power Limit                            : 115.00 W; Requested Power Limit                          : N/A; Default Power Limit                            : 115.00 W; Min Power Limit                                : 1.00 W; Max Power Limit                                : 125.00 W; Current Power Limit                            : N/A; Requested Power Limit                          : N/A; Default Power Limit                            : N/A; Min Power Limit                                : N/A; Max Power Limit                                : N/A  
+Sources: [NVIDIA RTX 30-series laptop comparison](https://www.nvidia.com/en-us/geforce/laptops/compare/30-series/); [NVIDIA Ampere TF32 documentation](https://developer.nvidia.com/blog/accelerating-ai-training-with-tf32-tensor-cores/).
 
-VRAM: 6144 MiB
+## Part B — Precision
+Dense theoretical peaks used: FP32=13.079, TF32=13.079, FP16=26.158, BF16=26.158 TFLOPS. Highest BF16: **26.849 TFLOPS (102.64%)**.
 
-## Table HW2.5.1 — Summary table
+| precision   |   plateau_size_estimate |
+|:------------|------------------------:|
+| FP32        |                   16384 |
+| TF32        |                   16384 |
+| FP16        |                   16384 |
+| BF16        |                   16384 |
 
+Small matrices do not plateau because launch overhead is a larger fraction of the run and there is not enough parallel work to keep the SMs and tensor cores busy. FP8 was attempted, but `addmm_cuda` was not implemented for `Float8_e4m3fn` in this stack.
+
+## Part C — Roofline
+- Effective bandwidth: **269.54 GB/s (80.22% of 336 GB/s)**.
+- Add intensity: **0.0833 FLOPs/byte**, memory-bound.
+- Matmul intensity: **2730.67 FLOPs/byte**, above the **77.85 FLOPs/byte** ridge point, compute-bound.
+
+## Part D — Attention
+- Configuration: batch 1, one head, head dimension 64, FP16.
+- Naive tested boundary: **success 57344; failure 61440**.
+- Fused tested boundary: **success 2097152; failure None**.
+- Quadratic fit: **3.8212165e-06 MB per sequence_length²**, intercept **12.159 MB**.
+
+The fused kernel tiles the attention computation and avoids materializing the complete S×S score and probability matrices. This reduces the memory traffic and storage that dominate naive attention. Raw allocator values above 6144 MiB are retained because Windows/WDDM can use system-memory fallback; the first actual CUDA failure is the reported OOM boundary.
+
+## Part E — Sustained load
+- Peak first 30 seconds: **26.047 TFLOPS**.
+- Final five-minute steady state: **20.832 TFLOPS**.
+- Steady-state / peak: **79.98%**.
+- Clock-reduction onset: **30.593999999924563 s**.
+- Temperature range: **83.0–89.0 C**.
+- Maximum observed draw 114.90 W versus reported limit 115.00 W; clock reduction is not labelled as a confirmed power-ceiling event.
+
+## Table HW2.5.1
 | Measurement | Your GPU | Notes |
 |---|---:|---|
-| Peak achieved TFLOPS (BF16) | 14.566 | N=4096 |
-| % of theoretical peak (BF16) | 13.92% | Theoretical peak: 104.632 TFLOPS |
-| Effective bandwidth (GB/s) | 269.54 | 80.22% of nominal 336 GB/s |
-| Naive attention OOM length | Between 57,344 and 61,440 | 57,344 succeeded; 61,440 failed |
-| Fused attention OOM length | Greater than 2,097,152 | No OOM observed at the largest tested length |
-| Steady-state / peak throughput | 72.99% | Final 5 minutes compared with first 30 seconds |
-| Throttle onset | 51.0 seconds | Possible clock reduction near 87 C |
-
-## Part B
-
-The FP8 datatype was exposed by PyTorch, but FP8 matrix multiplication failed
-with `addmm_cuda not implemented for 'Float8_e4m3fn'`.
-
-The measured precision results are stored in `precision_results.csv`.
-
-## Part C
-
-The elementwise FP32 addition reached 269.54 GB/s,
-which is 80.22% of the nominal 336 GB/s bandwidth.
-
-The elementwise addition had an arithmetic intensity of 0.0833 FLOPs/byte.
-The FP16 matrix multiplication had an arithmetic intensity of 2730.67
-FLOPs/byte. The roofline boundary was approximately 311.41 FLOPs/byte, so
-the addition was memory-bound and the matrix multiplication was compute-bound.
-
-## Part D
-
-The naive attention implementation succeeded at sequence length 57,344 and
-failed at 61,440. The fused implementation succeeded through 2,097,152,
-which was the largest tested length.
-
-The fitted naive memory curve was:
-
-`peak memory = 3.8233e-6 * sequence_length^2 + 12.8955 MB`
-
-The fused implementation avoided materializing the complete sequence-by-
-sequence attention matrix, so its memory usage grew much more slowly.
-
-## Part E
-
-The 20-minute sustained-load run reached a temperature range of
-74.0 C to
-89.0 C.
-
-Peak throughput during the first 30 seconds was
-26.377 TFLOPS. Average throughput during the final five
-minutes was 19.252 TFLOPS, or
-72.99% of the initial peak.
-
-The power limit was reported as unavailable by `nvidia-smi`.
+| Peak achieved TFLOPS (BF16) | 26.849 | UUID-labelled precision run |
+| % of theoretical peak (BF16) | 102.64% | Dense BF16 peak 26.158 TFLOPS |
+| Effective bandwidth (GB/s) | 269.54 | 80.22% of nominal |
+| Naive attention OOM length | success 57344; failure 61440 | UUID-labelled attention run |
+| Fused attention OOM length | success 2097152; failure None | UUID-labelled attention run |
+| Steady-state / peak throughput | 79.98% | thermal_log.csv |
+| Throttle onset (s, or none) | 30.593999999924563 | clock/temperature log |

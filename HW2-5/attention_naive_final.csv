@@ -1,13 +1,13 @@
-gpu_uuid,implementation,sequence_length,batch_size,head_dim,dtype,latency_ms,peak_memory_mb,status,error
-GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c,naive,512,1,64,torch.float16,0.18329599499702454,11.375,success,
-GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c,naive,1024,1,64,torch.float16,0.6881279945373535,14.625,success,
-GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c,naive,2048,1,64,torch.float16,6.721536159515381,27.125,success,
-GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c,naive,4096,1,64,torch.float16,22.866943359375,76.125,success,
-GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c,naive,8192,1,64,torch.float16,92.91059112548828,270.125,success,
-GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c,naive,16384,1,64,torch.float16,44.35865783691406,1042.125,success,
-GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c,naive,32768,1,64,torch.float16,184.85658264160156,4122.125,success,
-GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c,naive,40960,1,64,torch.float16,657.6005249023438,6430.125,success,
-GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c,naive,49152,1,64,torch.float16,2736.84375,9250.125,success,
-GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c,naive,53248,1,64,torch.float16,3818.843017578125,10852.625,success,
-GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c,naive,57344,1,64,torch.float16,5093.1875,12582.125,success,
-GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c,naive,61440,1,64,torch.float16,,,failed,"CUDA out of memory. Tried to allocate 7.03 GiB. GPU 0 has a total capacity of 6.00 GiB of which 0 bytes is free. Including non-PyTorch memory, this process has 17179869184.00 GiB memory in use. Of the allocated memory 7.06 GiB is allocated by PyTorch, and 9.38 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://docs.pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf)"
+sequence_length,latency_ms,peak_memory_mb,status,error,gpu_uuid,implementation,batch_size,head_dim,dtype
+512,0.24268800020217896,11.3125,success,,GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c,naive,1,64,torch.float16
+1024,0.6758400201797485,14.5,success,,GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c,naive,1,64,torch.float16
+2048,4.644864082336426,26.875,success,,GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c,naive,1,64,torch.float16
+4096,16.98099136352539,75.625,success,,GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c,naive,1,64,torch.float16
+8192,3.1897599697113037,269.125,success,,GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c,naive,1,64,torch.float16
+16384,12.641183853149414,1040.125,success,,GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c,naive,1,64,torch.float16
+32768,54.68876647949219,4118.125,success,,GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c,naive,1,64,torch.float16
+40960,503.4987487792969,6425.125,success,,GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c,naive,1,64,torch.float16
+49152,2305.1162109375,9244.125,success,,GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c,naive,1,64,torch.float16
+53248,3097.238525390625,10845.625,success,,GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c,naive,1,64,torch.float16
+57344,4204.7724609375,12576.125,success,,GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c,naive,1,64,torch.float16
+61440,,,failed,"CUDA out of memory. Tried to allocate 7.03 GiB. GPU 0 has a total capacity of 6.00 GiB of which 0 bytes is free. Process 32592 has 17179869184.00 GiB memory in use. Including non-PyTorch memory, this process has 17179869184.00 GiB memory in use. Of the allocated memory 7.06 GiB is allocated by PyTorch, and 8.88 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://docs.pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf)",GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c,naive,1,64,torch.float16

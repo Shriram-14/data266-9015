@@ -1,15 +1,26 @@
 {
   "gpu_uuid": "GPU-4d94d278-1927-ba26-f15c-ec2a15682a2c",
-  "gpu_name": "NVIDIA GeForce RTX 3060 Laptop GPU",
-  "duration_minutes": 20,
-  "sampling_interval_seconds": 5,
-  "peak_throughput_first_30_seconds_tflops": 26.37662965684251,
-  "steady_state_throughput_final_5_minutes_tflops": 19.2524051856823,
-  "steady_state_as_percent_of_peak": 72.99039125223462,
-  "temperature_min_c": 74.0,
+  "peak_throughput_first_30s_tflops": 26.047064194946167,
+  "steady_throughput_final_5min_tflops": 20.832038706357118,
+  "steady_as_percent_of_peak": 79.97845189170722,
+  "temperature_min_c": 83.0,
   "temperature_max_c": 89.0,
-  "graphics_clock_min_mhz": 1230.0,
-  "graphics_clock_max_mhz": 1785.0,
-  "possible_throttle_onset_seconds": 50.96900000004098,
-  "power_limit": "N/A from nvidia-smi"
+  "clock_min_mhz": 1290.0,
+  "clock_max_mhz": 1740.0,
+  "throttle_onset_seconds": 30.593999999924563,
+  "power_limit_reported_w": 115.0,
+  "max_observed_power_w": 114.9,
+  "power_limit_lines": [
+    "Current Power Limit                            : 115.00 W",
+    "Requested Power Limit                          : N/A",
+    "Default Power Limit                            : 115.00 W",
+    "Min Power Limit                                : 1.00 W",
+    "Max Power Limit                                : 125.00 W",
+    "Current Power Limit                            : N/A",
+    "Requested Power Limit                          : N/A",
+    "Default Power Limit                            : N/A",
+    "Min Power Limit                                : N/A",
+    "Max Power Limit                                : N/A"
+  ],
+  "power_note": "Maximum observed draw 114.90 W versus reported limit 115.00 W; clock reduction is not labelled as a confirmed power-ceiling event."
 }

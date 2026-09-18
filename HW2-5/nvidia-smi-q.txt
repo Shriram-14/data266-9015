@@ -1,6 +1,6 @@
 ==============NVSMI LOG==============
 
-Timestamp                                              : Fri Sep 18 00:41:24 2026
+Timestamp                                              : Fri Sep 18 04:33:51 2026
 Driver Version                                         : 596.36
 CUDA Version                                           : 13.2
 
@@ -70,8 +70,8 @@ GPU 00000000:01:00.0
         GPU Link Info
             PCIe Generation
                 Max                                    : 3
-                Current                                : 3
-                Device Current                         : 3
+                Current                                : 1
+                Device Current                         : 1
                 Device Max                             : 4
                 Host Max                               : 3
             Link Width
@@ -87,29 +87,29 @@ GPU 00000000:01:00.0
         Atomic Caps Outbound                           : N/A
         Atomic Caps Inbound                            : N/A
     Fan Speed                                          : N/A
-    Performance State                                  : P3
+    Performance State                                  : P8
     Clocks Event Reasons
-        Idle                                           : Not Active
+        Idle                                           : Active
         Applications Clocks Setting                    : Not Active
-        SW Power Cap                                   : Active
+        SW Power Cap                                   : Not Active
         HW Slowdown                                    : Not Active
             HW Thermal Slowdown                        : Not Active
             HW Power Brake Slowdown                    : Not Active
         Sync Boost                                     : Not Active
-        SW Thermal Slowdown                            : Active
+        SW Thermal Slowdown                            : Not Active
         Display Clock Setting                          : Not Active
     Clocks Event Reasons Counters
-        SW Power Capping                               : 58907 us
+        SW Power Capping                               : 773943482 us
         Sync Boost                                     : 0 us
-        SW Thermal Slowdown                            : 58907 us
+        SW Thermal Slowdown                            : 2356844320 us
         HW Thermal Slowdown                            : 0 us
-        HW Power Braking                               : 0 us
+        HW Power Braking                               : 1570326 us
     Sparse Operation Mode                              : N/A
     FB Memory Usage
         Total                                          : 6144 MiB
         Reserved                                       : 150 MiB
-        Used                                           : 0 MiB
-        Free                                           : 5994 MiB
+        Used                                           : 304 MiB
+        Free                                           : 5691 MiB
     BAR1 Memory Usage
         Total                                          : 8192 MiB
         Used                                           : 8163 MiB
@@ -169,7 +169,7 @@ GPU 00000000:01:00.0
         Pending Page Blacklist                         : N/A
     Remapped Rows                                      : N/A
     Temperature
-        GPU Current Temp                               : 60 C
+        GPU Current Temp                               : 57 C
         GPU T.Limit Temp                               : N/A
         GPU Shutdown Temp                              : 105 C
         GPU Slowdown Temp                              : 102 C
@@ -178,9 +178,9 @@ GPU 00000000:01:00.0
         Memory Current Temp                            : N/A
         Memory Max Operating Temp                      : N/A
     GPU Power Readings
-        Average Power Draw                             : 1.00 W
-        Instantaneous Power Draw                       : 23.66 W
-        Current Power Limit                            : 40.00 W
+        Average Power Draw                             : 12.11 W
+        Instantaneous Power Draw                       : 12.11 W
+        Current Power Limit                            : 115.00 W
         Requested Power Limit                          : N/A
         Default Power Limit                            : 115.00 W
         Min Power Limit                                : 1.00 W
@@ -202,10 +202,10 @@ GPU 00000000:01:00.0
         Enforced Profiles                              : N/A
     EDPp Multiplier                                    : N/A
     Clocks
-        Graphics                                       : 1687 MHz
-        SM                                             : 1687 MHz
-        Memory                                         : 6001 MHz
-        Video                                          : 1492 MHz
+        Graphics                                       : 210 MHz
+        SM                                             : 210 MHz
+        Memory                                         : 405 MHz
+        Video                                          : 555 MHz
     Applications Clocks
         Graphics                                       : Requested functionality has been deprecated
         Memory                                         : Requested functionality has been deprecated
@@ -237,6 +237,18 @@ GPU 00000000:01:00.0
             Access Timeout Recovery                    : N/A
             Incorrect Configuration                    : N/A
             Partition Assigned                         : N/A
-    Processes                                          : None
+    Processes
+        GPU instance ID                   : N/A
+        Compute instance ID               : N/A
+        Process ID                        : 17200
+            Type                          : C
+            Name                          : C:\Users\anura\AppData\Local\Programs\Python\Python312\python.exe
+            Used GPU Memory               : Not available in WDDM driver model
+        GPU instance ID                   : N/A
+        Compute instance ID               : N/A
+        Process ID                        : 32592
+            Type                          : C
+            Name                          : C:\Users\anura\AppData\Local\Programs\Python\Python312\python.exe
+            Used GPU Memory               : Not available in WDDM driver model
     Capabilities
         EGM                                            : disabled

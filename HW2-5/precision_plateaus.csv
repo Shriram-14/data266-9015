@@ -1,5 +1,5 @@
 precision,plateau_size_estimate
 FP32,16384
-TF32,8192
+TF32,16384
 FP16,16384
 BF16,16384
