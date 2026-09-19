@@ -1,0 +1,80 @@
+{
+  "config": {
+    "seed": 9015,
+    "sid4": 9015,
+    "device": "mps",
+    "chars": 1738,
+    "vocab_size": 49,
+    "windows": 1609,
+    "seq_len": 128,
+    "batch_size": 32,
+    "d_model": 256,
+    "n_heads": 4,
+    "n_layers": 4,
+    "epochs": 8,
+    "learning_rate": 0.0003,
+    "parameters": 3217457,
+    "train_seconds": 23.7,
+    "torch": "2.14.0"
+  },
+  "losses": [
+    2.492,
+    2.0674,
+    1.7825,
+    1.2814,
+    0.752,
+    0.3972,
+    0.2222,
+    0.1406
+  ],
+  "perplexity": [
+    12.085,
+    7.905,
+    5.945,
+    3.602,
+    2.121,
+    1.488,
+    1.249,
+    1.151
+  ],
+  "metrics": {
+    "greedy": {
+      "copied": 0.9822,
+      "novel": 0.0178,
+      "invented": 0.0238
+    },
+    "T=0.5": {
+      "copied": 0.3639,
+      "novel": 0.6361,
+      "invented": 0.359
+    },
+    "T=1.0": {
+      "copied": 0.2621,
+      "novel": 0.7379,
+      "invented": 0.4321
+    },
+    "T=1.5": {
+      "copied": 0.0254,
+      "novel": 0.9746,
+      "invented": 0.6627
+    },
+    "k=5": {
+      "copied": 0.3155,
+      "novel": 0.6845,
+      "invented": 0.4198
+    },
+    "k=40": {
+      "copied": 0.2621,
+      "novel": 0.7379,
+      "invented": 0.4321
+    }
+  },
+  "samples": {
+    "greedy": "ROMEO:\nShall I hear more, or shall I speak at this?\n\nJULIET:\n’Tis but thy name that is my enemy;\nThou art thyself, though not a Montague.\nWhat’s Montague? it is nor hand, nor foot,\nNor arm, nor face, nor any other part\nBelonging to a man.\nO be some other name!\nWhat’s in a name? that which we call a rosee\nBy any other word would smell as sweet;\nSo Romeo would, were he not Romeo call’d,\nRetain that dear p",
+    "T=0.5": "ROMEO:\nShall I hear more, oreand thifu shat nher moor will lovery an,\nBer nong be but spulet.\n\nRomeo, na nameo shefe;\n\nJULIET:\nWhat man art thou that which re shy and paris?\nBe all an move but loveseet an,\nHen’d I’ll be newor baptized;\nHenceforth I never will be Romeo.\n\nJULIET:\nWhat man art thou that word which pheerefut ill thovery and be netr word worefore art;\nOM thoume, in, ton wor be but sworn me,\n",
+    "T=1.0": "ROMEO:\nShall I hear moreare, or shall I speak at this.\n\nJULIET:\n’Tis but thy name that is my enemy;\nThau isent armelf.\n\nROMEO:\nIEO take at thy word pall Romeortheeou;\nShy art rthy name? ce ishe are ious?\n\nBy not any wor parthich gh oueles an.\n\nJULIET:\nWhat Romat hou beenat rn’t\nShat my nand marmelove, be orn’love be an’le nince aput.\n\nROMEO:\nI’Tamell man the\n\nShI art mall be thou my ore, fane,\nBece an i",
+    "T=1.5": "ROMEO:\nSher nameo? , !oRakifJak ithal?\n\nbCat thO she .\nputhy fu aiseher.\nJWhart and fore wI name shill but sworo.\nJULIET! cke as beet i\nTO thre ce  my northe!\nShat’s in am ain e? that rou thichas gble is not; ag ’tr Moo Mo Mo yeWhat der wit?\n\nHancr !\nTwhy as whe ake all Orill the I a hee arf, ait?\nWhat is\nHll move veround ar;\nHe\n I’ll ben’:\n’t lon lon lon lo me, a.\n\n\nROMEOWhatak is nomellfe, os capearT:",
+    "k=5": "ROMEO:\nShall I hear moreare, or shall I speak at this?\n\nJULIET:\n’Tis but thy name that is my enemy;\nThau isent armelf.\n\nROMEO:\nIEO tak the eat thy word:\nShall I me but love, and betine whatizer but neswor mold wee Roreo weo?\n\nJULIET:\nWhat my anghat is but that ris end earear this?\n\nO thou melr be orn thout my non anselove,\naphoumels ingh be swrngre ot; at oo whr weold,\nWhall I at thhoueet be scrn’d in n",
+    "k=40": "ROMEO:\nShall I hear moreare, or shall I speak at this.\n\nJULIET:\n’Tis but thy name that is my enemy;\nThau isent armelf.\n\nROMEO:\nIEO take at thy word pall Romeortheeou;\nShy art rthy name? ce ishe are ious?\n\nBy not any wor parthich gh oueles an.\n\nJULIET:\nWhat Romat hou beenat rn’t\nShat my nand marmelove, be orn’love be an’le nince aput.\n\nROMEO:\nI’Tamell man the\n\nShI art mall be thou my ore, fane,\nBece an i"
+  }
+}

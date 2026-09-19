@@ -24,3 +24,6 @@ HW1/*.sqlite
 # Course demos shared for HW3 reference, not part of my submission.
 Demo_3_Attention_Mechanism.ipynb
 Prompt_Engineering.ipynb
+
+# Course demo shared for HW4 reference, not part of my submission.
+Demo_4_Mini_GPT.ipynb
