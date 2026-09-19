@@ -2,10 +2,20 @@
 DATA 266 - Homework 4 : Building a Mini GPT from Scratch
 RUN LOG
 ================================================================================
-Shriram Dundigalla | SJSU ID 019099015 | SID4 9015 | SEED 9015
-Executed         : 2026-09-19 20:45 UTC
+Shriram Dundigalla | SJSU ID 019099015
+Personal parameters (0.1) : SID4 9015, SEED 9015, SLICE 15, HP_ID 3, CLS_A 5, CLS_B 7
+                            HW4 references none of these beyond SEED.
+
+Executed         : 2026-09-19 21:05 UTC
 Notebook         : hw4_mini_gpt.ipynb  (41 cells: 20 code, 21 markdown)
-Wall clock       : 37.0 s total for the whole notebook, 23.7 s of it training
+Wall clock       : 36.6 s for the whole notebook, 23.6 s of it training
+Result           : 0 errors, all 20 code cells executed, all assertions passed
+
+REPRODUCIBILITY (0.2)
+--------------------------------------------------------------------------------
+Executed twice and compared results.json. Losses, all six decoding metrics and all
+six generated samples were byte-identical between runs. Only the wall-clock
+training time differed, 23.7 s against 23.6 s, which 0.2 exempts.
 
 ENVIRONMENT
 --------------------------------------------------------------------------------
@@ -17,32 +27,33 @@ CUDA available   : False
 MPS built        : True
 MPS available    : True
 Device selected  : mps
-Corpus           : shakespeare.txt, 1754 bytes
+Corpus           : shakespeare.txt, 1754 bytes on disk, 1738 characters after CRLF
+                   normalisation, vocabulary 49
                    sha256 271fe5e5c1fc7b5642a916a7810b26a20dc903add6ba527b94f0304f3638022d
 
-COMMANDS
+COMMAND
 --------------------------------------------------------------------------------
 $ cd HW4
+$ source ../.hw3venv/bin/activate
 $ jupyter nbconvert --to notebook --execute --inplace \
       --ExecutePreprocessor.timeout=1800 hw4_mini_gpt.ipynb
   [NbConvertApp] Converting notebook hw4_mini_gpt.ipynb to notebook
-  [NbConvertApp] Writing 175786 bytes to hw4_mini_gpt.ipynb
-  -> 0 errors, all 20 code cells executed
+  [NbConvertApp] Writing 174786 bytes to hw4_mini_gpt.ipynb
 
-Outputs written by the run: figure_1.png, figure_2.png, results.json
+Files written by the run: figure_1.png, figure_2.png, results.json
 
 ================================================================================
 CELL OUTPUT, AS EXECUTED
 ================================================================================
 
 
-[code cell 1]  import math
+[code cell 1]  imports, device and seed
 --------------------------------------------------------------------------------
 torch  : 2.14.0
 device : mps
 seed   : 9015
 
-[code cell 2]  with open("shakespeare.txt", encoding="utf-8") as fh:
+[code cell 2]  load the corpus
 --------------------------------------------------------------------------------
 characters : 1738
 lines      : 58
@@ -56,7 +67,7 @@ Who is already sick and pale with grief,
 That thou her maid art far more fair 
 ...
 
-[code cell 3]  chars = sorted(set(text))          # sorted => stable IDs across r
+[code cell 3]  character <-> id maps
 --------------------------------------------------------------------------------
 vocab size : 49
 vocabulary : '\n !,.:;?ABCDEHIJLMNORSTUWabcdefghiklmnoprstuvwyz’'
@@ -65,7 +76,7 @@ data tensor: (1738,) torch.int64
 round-trip check passed: True
 'ROMEO:' encodes to [20, 19, 17, 12, 19, 5]
 
-[code cell 4]  class CharDataset(Dataset):
+[code cell 4]  sliding-window dataset and loader
 --------------------------------------------------------------------------------
 sequence length : 128
 training windows: 1609
@@ -74,7 +85,7 @@ batches / epoch : 51
 
 one batch -> x (32, 128)  y (32, 128)
 
-[code cell 5]  def show_pair(idx):
+[code cell 5]  print two input/target pairs, decoded
 --------------------------------------------------------------------------------
 window starting at character 0
 ------------------------------------------------------------------------------
@@ -94,7 +105,7 @@ TARGET y : 'Tis but thy name that is my enemy;\nThou art thyself, though not a M
   first prediction : after '’' the model must produce 'T'
   last  prediction : after ',' the model must produce ' '
 
-[code cell 7]  set_seed(SEED)
+[code cell 7]  check the causal mask really blocks the future
 --------------------------------------------------------------------------------
 attention weights shape [B, heads, T, T]: (2, 4, 6, 6)
 rows sum to 1 : True
@@ -108,11 +119,11 @@ first 4x4 of head 0 (lower-triangular by construction):
  [0.607 0.203 0.19  0.   ]
  [0.316 0.252 0.247 0.185]]
 
-[code cell 9]  class MiniGPT(nn.Module):
+[code cell 9]  the model, then a shape check on one batch
 --------------------------------------------------------------------------------
 input  (32, 128) ->  logits (32, 128, 49) (batch, position, vocab)
 
-[code cell 10]  total = sum(p.numel() for p in model.parameters())
+[code cell 10]  parameter count and where the parameters sit
 --------------------------------------------------------------------------------
 Model: MiniGPT (decoder-only Transformer)
 ==============================================================
@@ -136,7 +147,7 @@ trainable parameters           3,217,457
 inside one block -> attention 263,168 | feed-forward 525,568 | ratio 2.0x
 parameters per training character: 1,851  <- see the note in Part 5
 
-[code cell 11]  epochs = 8
+[code cell 11]  train
 --------------------------------------------------------------------------------
 optimizer     : Adam(lr=0.0003)
 loss          : CrossEntropyLoss
@@ -146,18 +157,18 @@ predictions/batch: 4,096
 device        : mps
 
 epoch 1/8  loss 2.4920  perplexity   12.09  (3.0s)
-epoch 2/8  loss 2.0674  perplexity    7.90  (3.0s)
+epoch 2/8  loss 2.0674  perplexity    7.90  (2.9s)
 epoch 3/8  loss 1.7825  perplexity    5.94  (2.9s)
 epoch 4/8  loss 1.2814  perplexity    3.60  (2.9s)
-epoch 5/8  loss 0.7520  perplexity    2.12  (3.0s)
-epoch 6/8  loss 0.3972  perplexity    1.49  (3.0s)
-epoch 7/8  loss 0.2222  perplexity    1.25  (3.0s)
+epoch 5/8  loss 0.7520  perplexity    2.12  (2.9s)
+epoch 6/8  loss 0.3972  perplexity    1.49  (2.9s)
+epoch 7/8  loss 0.2222  perplexity    1.25  (2.9s)
 epoch 8/8  loss 0.1406  perplexity    1.15  (2.9s)
 
-trained in 23.7s on mps
+trained in 23.6s on mps
 loss 2.4920 -> 0.1406   perplexity 12.1 -> 1.15
 
-[code cell 12]  fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 4.2))
+[code cell 12]  loss and perplexity curves
 --------------------------------------------------------------------------------
   epoch 1: loss 2.4920   perplexity    12.09
   epoch 2: loss 2.0674   perplexity     7.90
@@ -168,7 +179,7 @@ loss 2.4920 -> 0.1406   perplexity 12.1 -> 1.15
   epoch 7: loss 0.2222   perplexity     1.25
   epoch 8: loss 0.1406   perplexity     1.15
 
-[code cell 14]  model.eval()
+[code cell 14]  how peaked is the next-character distribution?
 --------------------------------------------------------------------------------
 next-character distribution after the first 128 characters:
   1.    'e'  p = 0.9786
@@ -185,7 +196,7 @@ mass in top-5 : 0.9955
 mass in top-40: 1.0000   <- of a 49-character vocabulary
 entropy       : 0.148 nats (uniform would be 3.892)
 
-[code cell 15]  samples["greedy"] = generate(PROMPT, N_NEW)
+[code cell 15]  greedy decoding
 --------------------------------------------------------------------------------
 ROMEO:
 Shall I hear more, or shall I speak at this?
@@ -205,7 +216,7 @@ Retain that dear p
 ------------------------------------------------------------------------------
 deterministic across seeds: True
 
-[code cell 16]  for T in (0.5, 1.0, 1.5):
+[code cell 16]  three temperatures
 --------------------------------------------------------------------------------
 ==============================================================================
 temperature = 0.5
@@ -280,7 +291,7 @@ ROMEOWhatak is nomellfe, os capearT:
 ------------------------------------------------------------------------------
 sampling is NOT deterministic - two seeds at T=1.0 differ: True
 
-[code cell 17]  for k in (5, 40):
+[code cell 17]  two values of k
 --------------------------------------------------------------------------------
 ==============================================================================
 top-k = 5  (T = 1.0)
@@ -333,7 +344,7 @@ Bece an i
 k=5 and k=40 give different text : True
 k=40 is indistinguishable from plain T=1.0 sampling : True
 
-[code cell 18]  import re
+[code cell 18]  measure copying and invented words
 --------------------------------------------------------------------------------
 strategy     copied    novel   invented words
 ---------------------------------------------
@@ -347,10 +358,10 @@ k=40           26%      74%              43%
 most coherent (highest copied, lowest invented): greedy
 most diverse  (highest novel)                 : T=1.5
 
-[code cell 20]  import json
+[code cell 20]  save the numbers for the report
 --------------------------------------------------------------------------------
 wrote results.json, figure_1.png, figure_2.png
-final loss 0.1406 | params 3,217,457 | 23.7s on mps
+final loss 0.1406 | params 3,217,457 | 23.6s on mps
 
 
 ================================================================================

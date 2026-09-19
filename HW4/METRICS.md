@@ -47,7 +47,7 @@ Inside one block: attention 263,168 and feed-forward 525,568, a ratio of 2.0×.
 
 ## Training
 
-Adam, lr 3e-4, batch size 32, 51 batches per epoch, 8 epochs, 23.7 s on MPS.
+Adam, lr 3e-4, batch size 32, 51 batches per epoch, 8 epochs, 23.6 s on MPS.
 
 | epoch | loss | perplexity |
 |---|---|---|
@@ -61,6 +61,10 @@ Adam, lr 3e-4, batch size 32, 51 batches per epoch, 8 epochs, 23.7 s on MPS.
 | 8 | **0.1406** | **1.15** |
 
 A uniform guess over 49 symbols would score 3.892. Monotonic decrease throughout, no plateau.
+
+Section 0.2 asks that the notebook reproduce its reported outputs. I executed it twice and
+compared `results.json` both times: the losses, all six decoding metrics and all six generated
+samples were identical. Only the wall-clock training time moved, 23.7 s against 23.6 s.
 
 ## Correctness checks
 
