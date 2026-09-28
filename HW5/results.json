@@ -1,0 +1,398 @@
+{
+  "config": {
+    "sid4": 9015,
+    "seed": 9015,
+    "slice": 15,
+    "device": "mps",
+    "model": "google/flan-t5-small",
+    "base_parameters": 76961152,
+    "n_train": 500,
+    "train_range": [
+      15,
+      515
+    ],
+    "n_eval": 40,
+    "max_in": 512,
+    "max_out": 96,
+    "epochs": 3,
+    "batch_size": 8,
+    "learning_rate": 0.001,
+    "target_modules": [
+      "q",
+      "v"
+    ],
+    "lora_dropout": 0.05,
+    "torch": "2.14.0"
+  },
+  "dataset": {
+    "name": "neil-code/dialogsum-test",
+    "rows": {
+      "train": 1999,
+      "validation": 499,
+      "test": 499
+    },
+    "unique_test_dialogues": 167
+  },
+  "ranks": {
+    "r=4": {
+      "rank": 4,
+      "alpha": 8,
+      "trainable": 172032,
+      "total": 77133184,
+      "train_loss": 1.7113,
+      "loss_log": [
+        [
+          20,
+          2.1792
+        ],
+        [
+          40,
+          1.7748
+        ],
+        [
+          60,
+          1.734
+        ],
+        [
+          80,
+          1.6415
+        ],
+        [
+          100,
+          1.6912
+        ],
+        [
+          120,
+          1.6268
+        ],
+        [
+          140,
+          1.5761
+        ],
+        [
+          160,
+          1.5469
+        ],
+        [
+          180,
+          1.6857
+        ]
+      ],
+      "seconds": 129.2,
+      "rouge": {
+        "rouge1": 41.34,
+        "rouge2": 16.61,
+        "rougeL": 35.08,
+        "rougeLsum": 34.95
+      }
+    },
+    "r=16": {
+      "rank": 16,
+      "alpha": 32,
+      "trainable": 688128,
+      "total": 77649280,
+      "train_loss": 1.6365,
+      "loss_log": [
+        [
+          20,
+          1.9814
+        ],
+        [
+          40,
+          1.7016
+        ],
+        [
+          60,
+          1.6912
+        ],
+        [
+          80,
+          1.5729
+        ],
+        [
+          100,
+          1.6397
+        ],
+        [
+          120,
+          1.5808
+        ],
+        [
+          140,
+          1.512
+        ],
+        [
+          160,
+          1.4799
+        ],
+        [
+          180,
+          1.6165
+        ]
+      ],
+      "seconds": 102.8,
+      "rouge": {
+        "rouge1": 41.13,
+        "rouge2": 15.78,
+        "rougeL": 34.83,
+        "rougeLsum": 34.88
+      }
+    }
+  },
+  "baseline_rouge": {
+    "rouge1": 14.58,
+    "rouge2": 4.41,
+    "rougeL": 12.97,
+    "rougeLsum": 13.02
+  },
+  "alpha_sweep": {
+    "8": {
+      "alpha": 8,
+      "scaling": 0.5,
+      "trainable": 688128,
+      "train_loss": 1.7084,
+      "mean_grad_norm": 0.2234,
+      "loss_log": [
+        [
+          20,
+          2.1809
+        ],
+        [
+          40,
+          1.7735
+        ],
+        [
+          60,
+          1.734
+        ],
+        [
+          80,
+          1.635
+        ],
+        [
+          100,
+          1.6888
+        ],
+        [
+          120,
+          1.6261
+        ],
+        [
+          140,
+          1.5722
+        ],
+        [
+          160,
+          1.5402
+        ],
+        [
+          180,
+          1.6796
+        ]
+      ],
+      "seconds": 141.9,
+      "rouge": {
+        "rouge1": 40.53,
+        "rouge2": 16.39,
+        "rougeL": 34.22,
+        "rougeLsum": 34.18
+      },
+      "outputs": [
+        "Ruojia's party is going to be a party tonight. Ruojia has got married. Ruojia's sends an email about it.",
+        "#Person1# pulls on a strip and peels off the back. #Person2# thinks it's cruel and tries to make some enemies."
+      ]
+    },
+    "16": {
+      "alpha": 16,
+      "scaling": 1.0,
+      "trainable": 688128,
+      "train_loss": 1.6722,
+      "mean_grad_norm": 0.3307,
+      "loss_log": [
+        [
+          20,
+          2.0755
+        ],
+        [
+          40,
+          1.7338
+        ],
+        [
+          60,
+          1.7058
+        ],
+        [
+          80,
+          1.6029
+        ],
+        [
+          100,
+          1.6671
+        ],
+        [
+          120,
+          1.6052
+        ],
+        [
+          140,
+          1.5455
+        ],
+        [
+          160,
+          1.5129
+        ],
+        [
+          180,
+          1.6507
+        ]
+      ],
+      "seconds": 126.0,
+      "rouge": {
+        "rouge1": 41.48,
+        "rouge2": 15.95,
+        "rougeL": 34.91,
+        "rougeLsum": 34.9
+      },
+      "outputs": [
+        "Ruojia's party is going to Ruojia's. Ruojia has got married. Ruojia will bring a pair of wineglasses and a card to wish her happy marriage.",
+        "#Person1# pulls on a strip and peels off the back. #Person2# thinks it's cruel and tries to make some enemies."
+      ]
+    },
+    "32": {
+      "alpha": 32,
+      "scaling": 2.0,
+      "trainable": 688128,
+      "train_loss": 1.6365,
+      "mean_grad_norm": 0.4828,
+      "loss_log": [
+        [
+          20,
+          1.9814
+        ],
+        [
+          40,
+          1.7016
+        ],
+        [
+          60,
+          1.6912
+        ],
+        [
+          80,
+          1.5729
+        ],
+        [
+          100,
+          1.6397
+        ],
+        [
+          120,
+          1.5808
+        ],
+        [
+          140,
+          1.512
+        ],
+        [
+          160,
+          1.4799
+        ],
+        [
+          180,
+          1.6165
+        ]
+      ],
+      "seconds": 102.8,
+      "rouge": {
+        "rouge1": 41.13,
+        "rouge2": 15.78,
+        "rougeL": 34.83,
+        "rougeLsum": 34.88
+      },
+      "outputs": [
+        "Ruojia's party is going to Ruojia's. Ruojia has got married. Ruojia will bring a pair of wineglasses and a card to wish her happy marriage.",
+        "#Person1# pulls on a strip and peels off the back. #Person2# thinks it's cruel and tries to make some enemies."
+      ]
+    },
+    "64": {
+      "alpha": 64,
+      "scaling": 4.0,
+      "trainable": 688128,
+      "train_loss": 1.6004,
+      "mean_grad_norm": 0.7634,
+      "loss_log": [
+        [
+          20,
+          1.9033
+        ],
+        [
+          40,
+          1.6781
+        ],
+        [
+          60,
+          1.6787
+        ],
+        [
+          80,
+          1.5436
+        ],
+        [
+          100,
+          1.6082
+        ],
+        [
+          120,
+          1.555
+        ],
+        [
+          140,
+          1.4735
+        ],
+        [
+          160,
+          1.44
+        ],
+        [
+          180,
+          1.5712
+        ]
+      ],
+      "seconds": 128.4,
+      "rouge": {
+        "rouge1": 40.43,
+        "rouge2": 15.22,
+        "rougeL": 33.42,
+        "rougeLsum": 33.44
+      },
+      "outputs": [
+        "Ruojia's party is going to Ruojia's. #Person1# tells #Person2# that Ruojia has got married.",
+        "#Person1# pulls on a strip and peels off the back. #Person2# thinks it's cruel and it's fun."
+      ]
+    }
+  },
+  "probe": [
+    {
+      "dialogue": "#Person1#: Would you like to go to the party tonight?\n#Person2#: Whose party?\n#Person1#: Ruojia's. Don't you know that? Ruojia has got married.\n#Person2#: What! Is she really? I can't believe it!\n#Person1#: Yes. Yesterday.\n#Person2#: Good gracious. That's incredible! I feel so happy for her!\n#Person1#: Yes, me too.\n#Person2#: But how do you know that?\n#Person1#: I saw the news from her twitter. And she sent an email about it.\n#Person2#: What? I didn't receive it!\n#Person1#: Maybe you should check your email.\n#Person2#: Oh yes, I find it. Tonight at her home. Will you bring something?\n#Person1#: Yes, a pair of wineglasses and a card to wish her happy marriage.\n#Person2#: I will buy a tea set.",
+      "references": [
+        "#Person1# tells #Person2# that Ruojia is married and will have a party tonight. #Person2#'s surprised to know that. They will bring their gifts to bless her.",
+        "#Person2# is surprised to know from #Person1# that Ruojia is married. Then #Person2# finds Ruojia has sent an email about it. They will go to Ruojia's party and give their presents to her.",
+        "#Person2# is surprised that Ruojia's married. #Person1# and #Person2# will go to her party and give their presents to wish her a happy marriage."
+      ],
+      "baseline": "I'd like to go to the party tonight.",
+      "finetuned_r16": "Ruojia's party is going to Ruojia's. Ruojia has got married. Ruojia will bring a pair of wineglasses and a card to wish her happy marriage.",
+      "finetuned_r4": "Ruojia's party is going to be a party tonight. Ruojia has got married. Ruojia's sends an email about the party."
+    },
+    {
+      "dialogue": "#Person1#: Yeah. Just pull on this strip. Then peel off the back.\n#Person2#: You might make a few enemies this way.\n#Person1#: If they don't think this is fun, they're not meant to be our friends.\n#Person2#: You mean your friends. I think it's cruel.\n#Person1#: Yeah. But it's fun. Look at those two ugly old ladies. . . or are they men?\n#Person2#: Hurry! Get a shot!. . . Hand it over!\n#Person1#: I knew you'd come around. . .",
+      "references": [
+        "#Person2# at first thinks #Person1#'s behaviour cruel but finally joins #Person1#.",
+        "#Person1# plans on playing a trick to others. #Person2# thinks it's cruel at first but then joins.",
+        "#Person1# is about to make a prank. #Person2# thinks it's cruel at first but then joins."
+      ],
+      "baseline": "Get a shot.",
+      "finetuned_r16": "#Person1# pulls on a strip and peels off the back. #Person2# thinks it's cruel and tries to make some enemies.",
+      "finetuned_r4": "#Person1# pulls on a strip and peels off the back. #Person2# thinks it's cruel."
+    }
+  ]
+}
