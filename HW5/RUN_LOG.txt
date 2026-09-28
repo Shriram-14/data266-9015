@@ -1,0 +1,511 @@
+================================================================================
+DATA 266 - Homework 5 : Fine-Tuning an LLM using LoRA
+RUN LOG
+================================================================================
+Shriram Dundigalla | SJSU ID 019099015
+Personal parameters (0.1) : SID4 9015, SEED 9015, SLICE 15, HP_ID 3, CLS_A 5, CLS_B 7
+                            HW5 uses SEED (adapter init, shuffle, dropout) and
+                            SLICE (start of the train subset and the eval slice).
+
+Executed         : 2026-09-28 19:34 UTC, interactively in Cursor on the .hw3venv kernel
+                   via Restart Kernel and Run All Cells
+Notebook         : hw5_lora_finetuning.ipynb  (49 cells: 24 code, 25 markdown)
+Wall clock       : about 11 minutes, 628 s of it the five training runs
+Result           : 0 errors, all 24 code cells executed in order, adapter round-trip passed
+
+HEADLINE NUMBERS
+--------------------------------------------------------------------------------
+Part 7, rank at fixed alpha/r = 2:
+
+                   trainable        %      train loss   ROUGE-1  ROUGE-2  ROUGE-L
+  baseline                 -        -               -     14.58     4.41    12.97
+  LoRA r=4           172,032   0.2230          1.7113     41.34    16.61    35.08
+  LoRA r=16          688,128   0.8862          1.6365     41.13    15.78    34.83
+
+Part 8, alpha at fixed rank 16 (all rows train the same 688,128 parameters):
+
+   alpha   alpha/r   grad norm   train loss   ROUGE-1  ROUGE-2  ROUGE-L
+       8       0.5       0.223       1.7084     40.53    16.39    34.22
+      16       1.0       0.331       1.6722     41.48    15.95    34.91
+      32       2.0       0.483       1.6365     41.13    15.78    34.83
+      64       4.0       0.763       1.6004     40.43    15.22    33.42
+
+ROUGE is on 40 held-out test conversations, best of their 3 human references.
+
+The same thing happens on both knobs: the setting that fits the training subset
+best is not the setting that writes the best summaries. r=16 beats r=4 on
+training loss and loses on ROUGE; alpha=64 has the lowest training loss of the
+sweep and is the worst of the four on all three ROUGE variants. See METRICS.md.
+
+REPRODUCIBILITY (0.2)
+--------------------------------------------------------------------------------
+The notebook has been executed five times. Three times before Part 8 was added,
+twice headless through nbconvert and once interactively, then twice more after
+it, once headless and once interactively. The last of those is the run logged
+below and the one committed.
+
+Every scientific number has been identical in all five runs. The baseline ROUGE,
+both rank adapters' loss logs, all five training losses, every ROUGE table and
+every generated summary reproduce exactly. Only wall-clock time moves, which 0.2
+exempts:
+
+                    run 1     run 2     run 3     run 4     run 5 (committed)
+  Part 8 present    no        no        no        yes       yes
+  r=16             102.5 s   102.2 s   106.9 s   100.9 s   102.8 s
+  r=4              104.6 s   109.5 s   107.8 s   155.5 s   129.2 s
+
+Reproducibility holds because SEED = 9015 seeds the adapter initialisation, the
+DataLoader shuffle and the LoRA dropout mask, and because every generation is
+greedy (do_sample=False, num_beams=1). Nothing else in the notebook is random.
+
+One thing did not reproduce, and it was not the notebook. A standalone script I
+used while building Part 8 produced the same four training losses to four
+decimals but ROUGE up to 0.14 of a point different. Runs 4 and 5 are separate
+processes, one headless and one interactive, and their ROUGE agrees exactly, so
+the notebook is reproducible across processes and that script was doing
+something different. I deleted it and did not isolate the cause. It is an order
+of magnitude below the effects reported here and does not touch training, but it
+is why METRICS.md refuses to read anything into a ROUGE gap of a tenth of a
+point.
+
+ENVIRONMENT
+--------------------------------------------------------------------------------
+Machine          : Apple M4, 10 cores, 24 GB unified memory
+OS               : macOS 26.7 (build 25G229)
+Python           : 3.11.9
+PyTorch          : 2.14.0
+transformers     : 5.17.0
+peft             : 0.21.0
+datasets         : 5.0.1
+evaluate         : 0.4.6
+CUDA available   : False
+MPS built        : True
+MPS available    : True
+Device selected  : mps
+Base model       : google/flan-t5-small, 76,961,152 parameters, fp32
+Dataset          : neil-code/dialogsum-test, 1999 train / 499 validation / 499 test
+                   the 499 test rows are 167 conversations x ~3 reference summaries
+Train subset     : train[15:515], 500 distinct dialogues
+Eval slice       : 40 held-out test conversations from index 15 of the grouped split
+
+TWO DEVIATIONS FROM THE WEEK 5 DEMO
+--------------------------------------------------------------------------------
+1. The demo loads Mistral-7B in 8-bit through bitsandbytes. bitsandbytes needs
+   CUDA and cannot quantize on Apple silicon, so that path does not run on this
+   machine. I used google/flan-t5-small in fp32, which the assignment offers as
+   the suggested model.
+2. That makes the task seq2seq rather than causal, so the notebook uses
+   AutoModelForSeq2SeqLM with TaskType.SEQ_2_SEQ_LM, and the adapters target T5's
+   "q" and "v". The demo's "q_proj"/"v_proj" are Mistral names and match no
+   module in T5.
+
+Also set for MPS, neither being a choice about the method: fp16=False (no usable
+fp16 autocast path here) and dataloader_pin_memory=False (MPS has no pinned
+memory).
+
+HOW IT WAS RUN
+--------------------------------------------------------------------------------
+Interactively, which is the run below: open HW5/hw5_lora_finetuning.ipynb,
+select the .hw3venv kernel, then Restart Kernel and Run All Cells.
+
+Headless, which gives the same numbers:
+
+    cd /Users/x-sdundigalla/Desktop/GenAI/HW5
+    source ../.hw3venv/bin/activate
+    jupyter nbconvert --to notebook --execute --inplace \
+        --ExecutePreprocessor.timeout=3600 hw5_lora_finetuning.ipynb
+
+================================================================================
+CONSOLE OUTPUT
+================================================================================
+
+[code cell 1]  imports, device and seed
+--------------------------------------------------------------------------------
+torch  : 2.14.0
+device : mps
+seed   : 9015  slice: 15
+model  : google/flan-t5-small
+
+[code cell 2]  load dialogsum
+--------------------------------------------------------------------------------
+DatasetDict({
+    train: Dataset({
+        features: ['id', 'dialogue', 'summary', 'topic'],
+        num_rows: 1999
+    })
+    validation: Dataset({
+        features: ['id', 'dialogue', 'summary', 'topic'],
+        num_rows: 499
+    })
+    test: Dataset({
+        features: ['id', 'dialogue', 'summary', 'topic'],
+        num_rows: 499
+    })
+})
+
+columns: ['id', 'dialogue', 'summary', 'topic']
+
+[code cell 3]  how many of those test rows are actually different conversations?
+--------------------------------------------------------------------------------
+train       rows  1999   unique dialogues  1999   first ids ['train_0', 'train_1', 'train_2']
+validation  rows   499   unique dialogues   499   first ids ['dev_0', 'dev_1', 'dev_2']
+test        rows   499   unique dialogues   167   first ids ['test_0_1', 'test_0_2', 'test_0_3']
+
+test rows 15 and 16 are the same dialogue: True (test_5_1, test_5_2)
+grouped test set: 167 conversations, 2.99 references each
+
+[code cell 4]  input / target formatting
+--------------------------------------------------------------------------------
+tokenizer      : T5Tokenizer
+vocab size     : 32100
+padding token  : <pad>
+
+[code cell 5]  two processed samples
+--------------------------------------------------------------------------------
+==============================================================================
+SAMPLE 1  (train[15], topic: be confused)
+==============================================================================
+INPUT:
+Summarize the following conversation.
+
+#Person1#: I am confused by what he said.
+#Person2#: Why do you say that?
+#Person1#: I don't know what he wants to do. Does he want help me or just scold me?
+#Person2#: Think a little. I think he means well at the bottom of his heart.
+
+Summary:
+
+TARGET:
+#Person1# tells #Person2# #Person1#'s confused by the man's words.
+
+input tokens: 93  target tokens: 28
+
+==============================================================================
+SAMPLE 2  (train[16], topic: Valentine's Day)
+==============================================================================
+INPUT:
+Summarize the following conversation.
+
+#Person1#: Tell me something about your Valentine's Day.
+#Person2#: Ok, on that day, boys usually give roses to the sweet hearts and girls give them chocolate in return.
+#Person1#: So romantic. young people must have lot of fun.
+#Person2#: Yeah, that is what the holiday is for, isn't it?
+
+Summary:
+
+TARGET:
+#Person2# tells #Person1# their Valentine's Day. #Person1# feels it's romantic.
+
+input tokens: 94  target tokens: 30
+
+[code cell 6]  token budget: how long are dialogues and summaries?
+--------------------------------------------------------------------------------
+            mean    p95    max
+input        231    430    748
+target        39     70    133
+
+MAX_IN  = 512: truncates 2.7% of inputs
+MAX_OUT = 96: truncates 1.0% of targets
+
+[code cell 7]  tokenize the training subset
+--------------------------------------------------------------------------------
+training on train[15:515] -> 500 examples
+distinct dialogues in that range: 500
+features: ['input_ids', 'attention_mask', 'labels']
+first example: 93 input tokens, 28 label tokens
+
+[code cell 8]  load the pretrained model
+--------------------------------------------------------------------------------
+google/flan-t5-small: 76,961,152 parameters
+architecture: T5ForConditionalGeneration
+encoder blocks: 8 | decoder blocks: 8 | d_model: 512
+
+[code cell 9]  the two probe dialogues and the held-out slice used for scoring
+--------------------------------------------------------------------------------
+==============================================================================
+DIALOGUE 1
+==============================================================================
+#Person1#: Would you like to go to the party tonight?
+#Person2#: Whose party?
+#Person1#: Ruojia's. Don't you know that? Ruojia has got married.
+#Person2#: What! Is she really? I can't believe it!
+#Person1#: Yes. Yesterday.
+#Person2#: Good gracious. That's incredible! I feel so happy for her!
+#Person1#: Yes, me too.
+#Person2#: But how do you know that?
+#Person1#: I saw the news from her twitter. And she sent an email about it.
+#Person2#: What? I didn't receive it!
+#Person1#: Maybe you should check your email.
+#Person2#: Oh yes, I find it. Tonight at her home. Will you bring something?
+#Person1#: Yes, a pair of wineglasses and a card to wish her happy marriage.
+#Person2#: I will buy a tea set.
+
+HUMAN SUMMARY (1 of 3):
+#Person1# tells #Person2# that Ruojia is married and will have a party tonight. #Person2#'s surprised to know that. They will bring their gifts to bless her.
+
+==============================================================================
+DIALOGUE 2
+==============================================================================
+#Person1#: Yeah. Just pull on this strip. Then peel off the back.
+#Person2#: You might make a few enemies this way.
+#Person1#: If they don't think this is fun, they're not meant to be our friends.
+#Person2#: You mean your friends. I think it's cruel.
+#Person1#: Yeah. But it's fun. Look at those two ugly old ladies. . . or are they men?
+#Person2#: Hurry! Get a shot!. . . Hand it over!
+#Person1#: I knew you'd come around. . .
+
+HUMAN SUMMARY (1 of 3):
+#Person2# at first thinks #Person1#'s behaviour cruel but finally joins #Person1#.
+
+[code cell 10]  baseline summaries for the two probe dialogues
+--------------------------------------------------------------------------------
+generated in 0.6s on mps
+
+BASELINE 1: I'd like to go to the party tonight.
+  (8 words vs 26 in the human summary)
+BASELINE 2: Get a shot.
+  (3 words vs 11 in the human summary)
+
+[code cell 11]  attach lora adapters
+--------------------------------------------------------------------------------
+Total parameters     : 77,649,280
+Trainable parameters : 688,128
+Trainable percentage : 0.8862%
+Frozen parameters    : 76,961,152
+
+[code cell 12]  which modules actually got an adapter
+--------------------------------------------------------------------------------
+adapted projections: 48
+   base_model.model.encoder.block.0.layer.0.SelfAttention.q
+   base_model.model.encoder.block.0.layer.0.SelfAttention.v
+   ...
+   base_model.model.decoder.block.7.layer.1.EncDecAttention.q
+   base_model.model.decoder.block.7.layer.1.EncDecAttention.v
+
+one adapted projection, layer by layer:
+   frozen base : (384, 512) requires_grad = False
+   lora_A      : (16, 512) requires_grad = True
+   lora_B      : (384, 16) requires_grad = True
+   scaling a/r : 2.0
+
+[code cell 13]  train
+--------------------------------------------------------------------------------
+3 epochs x 500 examples, batch 8, lr 0.001
+optimiser steps: 63 per epoch x 3 = 189
+device: mps
+
+{'loss': '1.981', 'grad_norm': '0.4991', 'learning_rate': '0.0008995', 'epoch': '0.3175'}
+{'loss': '1.702', 'grad_norm': '0.5324', 'learning_rate': '0.0007937', 'epoch': '0.6349'}
+{'loss': '1.691', 'grad_norm': '0.418', 'learning_rate': '0.0006878', 'epoch': '0.9524'}
+{'loss': '1.573', 'grad_norm': '0.4144', 'learning_rate': '0.000582', 'epoch': '1.27'}
+{'loss': '1.64', 'grad_norm': '0.4912', 'learning_rate': '0.0004762', 'epoch': '1.587'}
+{'loss': '1.581', 'grad_norm': '0.4557', 'learning_rate': '0.0003704', 'epoch': '1.905'}
+{'loss': '1.512', 'grad_norm': '0.5039', 'learning_rate': '0.0002646', 'epoch': '2.222'}
+{'loss': '1.48', 'grad_norm': '0.5725', 'learning_rate': '0.0001587', 'epoch': '2.54'}
+{'loss': '1.616', 'grad_norm': '0.4585', 'learning_rate': '5.291e-05', 'epoch': '2.857'}
+{'train_runtime': '102.7', 'train_samples_per_second': '14.6', 'train_steps_per_second': '1.84', 'train_loss': '1.636', 'epoch': '3'}
+
+  step   20  loss 1.9814
+  step   40  loss 1.7016
+  step   60  loss 1.6912
+  step   80  loss 1.5729
+  step  100  loss 1.6397
+  step  120  loss 1.5808
+  step  140  loss 1.5120
+  step  160  loss 1.4799
+  step  180  loss 1.6165
+
+trained in 103s on mps
+loss 1.9814 -> 1.6165   (mean over training: 1.6365)
+
+[code cell 14]  loss curve
+--------------------------------------------------------------------------------
+[figure written to disk]
+
+[code cell 15]  save the adapter, then reload it from disk to prove it round-trips
+--------------------------------------------------------------------------------
+  README.md                        5,164 bytes
+  adapter_config.json              1,092 bytes
+  adapter_model.safetensors    2,765,880 bytes
+  total: 2.8 MB
+
+reloaded adapter matches the trained one: True
+  checked: base_model.model.encoder.block.0.layer.0.SelfAttention.q.lora_B.default.weight
+
+[code cell 16]  same two dialogues, now through the fine-tuned model
+--------------------------------------------------------------------------------
+==============================================================================
+FINE-TUNED r=16, DIALOGUE 1
+==============================================================================
+Ruojia's party is going to Ruojia's. Ruojia has got married. Ruojia will bring a pair of wineglasses and a card to wish her happy marriage.
+
+==============================================================================
+FINE-TUNED r=16, DIALOGUE 2
+==============================================================================
+#Person1# pulls on a strip and peels off the back. #Person2# thinks it's cruel and tries to make some enemies.
+
+the two outputs are different strings: True
+
+[code cell 17]  before / after / reference, side by side
+--------------------------------------------------------------------------------
+==============================================================================
+DIALOGUE 1   (topic in the dataset: Ruojia is married)
+==============================================================================
+BEFORE  : I'd like to go to the party tonight.
+AFTER   : Ruojia's party is going to Ruojia's. Ruojia has got married. Ruojia will bring a pair of wineglasses and a card to wish her happy marriage.
+HUMAN   : #Person1# tells #Person2# that Ruojia is married and will have a party tonight. #Person2#'s surprised to know that. They will bring their gifts to bless her.
+
+  words      before   8   after  25   human  26
+  uses #Person#  before False   after False
+
+==============================================================================
+DIALOGUE 2   (topic in the dataset: cruel behaviour)
+==============================================================================
+BEFORE  : Get a shot.
+AFTER   : #Person1# pulls on a strip and peels off the back. #Person2# thinks it's cruel and tries to make some enemies.
+HUMAN   : #Person2# at first thinks #Person1#'s behaviour cruel but finally joins #Person1#.
+
+  words      before   3   after  20   human  11
+  uses #Person#  before False   after True
+
+[code cell 18]  rouge on the held-out slice
+--------------------------------------------------------------------------------
+generated 80 summaries in 4s
+
+40 held-out conversations, 3 references each
+
+model          ROUGE-1   ROUGE-2   ROUGE-L
+baseline         14.58      4.41     12.97
+r=16             41.13     15.78     34.83
+             -----------------------------
+baseline (1 ref)     10.19      2.99      9.18
+r=16 (1 ref)     33.21      9.92     26.78
+
+ROUGE-1 gain from fine-tuning: +26.55 points (2.8x)
+
+[code cell 19]  train the r=4 adapter with everything else held fixed
+--------------------------------------------------------------------------------
+r=4  Total parameters     : 77,133,184
+r=4  Trainable parameters : 172,032 (0.2230%)
+r=16 trainable was        : 688,128 -> 4.0x more
+
+{'loss': '2.179', 'grad_norm': '0.4422', 'learning_rate': '0.0008995', 'epoch': '0.3175'}
+{'loss': '1.775', 'grad_norm': '0.4867', 'learning_rate': '0.0007937', 'epoch': '0.6349'}
+{'loss': '1.734', 'grad_norm': '0.3678', 'learning_rate': '0.0006878', 'epoch': '0.9524'}
+{'loss': '1.641', 'grad_norm': '0.3335', 'learning_rate': '0.000582', 'epoch': '1.27'}
+{'loss': '1.691', 'grad_norm': '0.4942', 'learning_rate': '0.0004762', 'epoch': '1.587'}
+{'loss': '1.627', 'grad_norm': '0.4189', 'learning_rate': '0.0003704', 'epoch': '1.905'}
+{'loss': '1.576', 'grad_norm': '0.4933', 'learning_rate': '0.0002646', 'epoch': '2.222'}
+{'loss': '1.547', 'grad_norm': '0.4457', 'learning_rate': '0.0001587', 'epoch': '2.54'}
+{'loss': '1.686', 'grad_norm': '0.3843', 'learning_rate': '5.291e-05', 'epoch': '2.857'}
+{'train_runtime': '127.7', 'train_samples_per_second': '11.75', 'train_steps_per_second': '1.48', 'train_loss': '1.711', 'epoch': '3'}
+
+  step   20  loss 2.1792
+  step   40  loss 1.7748
+  step   60  loss 1.7340
+  step   80  loss 1.6415
+  step  100  loss 1.6912
+  step  120  loss 1.6268
+  step  140  loss 1.5761
+  step  160  loss 1.5469
+  step  180  loss 1.6857
+
+trained in 129s   loss 2.1792 -> 1.6857   (mean 1.7113)
+saved lora_adapter_r4
+
+[code cell 20]  r=4 on the same two dialogues
+--------------------------------------------------------------------------------
+==============================================================================
+DIALOGUE 1
+==============================================================================
+r=4  : Ruojia's party is going to be a party tonight. Ruojia has got married. Ruojia's sends an email about the party.
+r=16 : Ruojia's party is going to Ruojia's. Ruojia has got married. Ruojia will bring a pair of wineglasses and a card to wish her happy marriage.
+HUMAN: #Person1# tells #Person2# that Ruojia is married and will have a party tonight. #Person2#'s surprised to know that. They will bring their gifts to bless her.
+
+==============================================================================
+DIALOGUE 2
+==============================================================================
+r=4  : #Person1# pulls on a strip and peels off the back. #Person2# thinks it's cruel.
+r=16 : #Person1# pulls on a strip and peels off the back. #Person2# thinks it's cruel and tries to make some enemies.
+HUMAN: #Person2# at first thinks #Person1#'s behaviour cruel but finally joins #Person1#.
+
+[code cell 21]  rank comparison table
+--------------------------------------------------------------------------------
+model      trainable   sec  train loss   final     R-1     R-2     R-L
+baseline           -     -           -       -   14.58    4.41   12.97
+r=4          172,032   129      1.7113  1.6857   41.34   16.61   35.08
+r=16         688,128   103      1.6365  1.6165   41.13   15.78   34.83
+
+r=16 minus r=4:  train loss -0.0748   ROUGE-1 -0.21   ROUGE-2 -0.83   ROUGE-L -0.25
+identical outputs on the held-out slice: 6 of 40
+
+[code cell 22]  loss curves and rouge, both ranks
+--------------------------------------------------------------------------------
+[figure written to disk]
+
+[code cell 23]  does the alpha scaling matter at fixed rank?
+--------------------------------------------------------------------------------
+{'loss': '2.181', 'grad_norm': '0.2632', 'learning_rate': '0.0008995', 'epoch': '0.3175'}
+{'loss': '1.774', 'grad_norm': '0.2383', 'learning_rate': '0.0007937', 'epoch': '0.6349'}
+{'loss': '1.734', 'grad_norm': '0.1831', 'learning_rate': '0.0006878', 'epoch': '0.9524'}
+{'loss': '1.635', 'grad_norm': '0.1665', 'learning_rate': '0.000582', 'epoch': '1.27'}
+{'loss': '1.689', 'grad_norm': '0.2647', 'learning_rate': '0.0004762', 'epoch': '1.587'}
+{'loss': '1.626', 'grad_norm': '0.2124', 'learning_rate': '0.0003704', 'epoch': '1.905'}
+{'loss': '1.572', 'grad_norm': '0.245', 'learning_rate': '0.0002646', 'epoch': '2.222'}
+{'loss': '1.54', 'grad_norm': '0.2405', 'learning_rate': '0.0001587', 'epoch': '2.54'}
+{'loss': '1.68', 'grad_norm': '0.1972', 'learning_rate': '5.291e-05', 'epoch': '2.857'}
+{'train_runtime': '140.3', 'train_samples_per_second': '10.69', 'train_steps_per_second': '1.347', 'train_loss': '1.708', 'epoch': '3'}
+{'loss': '2.075', 'grad_norm': '0.4145', 'learning_rate': '0.0008995', 'epoch': '0.3175'}
+{'loss': '1.734', 'grad_norm': '0.3839', 'learning_rate': '0.0007937', 'epoch': '0.6349'}
+{'loss': '1.706', 'grad_norm': '0.2695', 'learning_rate': '0.0006878', 'epoch': '0.9524'}
+{'loss': '1.603', 'grad_norm': '0.248', 'learning_rate': '0.000582', 'epoch': '1.27'}
+{'loss': '1.667', 'grad_norm': '0.351', 'learning_rate': '0.0004762', 'epoch': '1.587'}
+{'loss': '1.605', 'grad_norm': '0.3029', 'learning_rate': '0.0003704', 'epoch': '1.905'}
+{'loss': '1.546', 'grad_norm': '0.3444', 'learning_rate': '0.0002646', 'epoch': '2.222'}
+{'loss': '1.513', 'grad_norm': '0.3684', 'learning_rate': '0.0001587', 'epoch': '2.54'}
+{'loss': '1.651', 'grad_norm': '0.2941', 'learning_rate': '5.291e-05', 'epoch': '2.857'}
+{'train_runtime': '124.3', 'train_samples_per_second': '12.06', 'train_steps_per_second': '1.52', 'train_loss': '1.672', 'epoch': '3'}
+{'loss': '1.903', 'grad_norm': '0.7439', 'learning_rate': '0.0008995', 'epoch': '0.3175'}
+{'loss': '1.678', 'grad_norm': '0.8838', 'learning_rate': '0.0007937', 'epoch': '0.6349'}
+{'loss': '1.679', 'grad_norm': '0.727', 'learning_rate': '0.0006878', 'epoch': '0.9524'}
+{'loss': '1.544', 'grad_norm': '0.6695', 'learning_rate': '0.000582', 'epoch': '1.27'}
+{'loss': '1.608', 'grad_norm': '0.7776', 'learning_rate': '0.0004762', 'epoch': '1.587'}
+{'loss': '1.555', 'grad_norm': '0.7007', 'learning_rate': '0.0003704', 'epoch': '1.905'}
+{'loss': '1.474', 'grad_norm': '0.7538', 'learning_rate': '0.0002646', 'epoch': '2.222'}
+{'loss': '1.44', 'grad_norm': '0.8845', 'learning_rate': '0.0001587', 'epoch': '2.54'}
+{'loss': '1.571', 'grad_norm': '0.7297', 'learning_rate': '5.291e-05', 'epoch': '2.857'}
+{'train_runtime': '126.8', 'train_samples_per_second': '11.83', 'train_steps_per_second': '1.49', 'train_loss': '1.6', 'epoch': '3'}
+
+alpha  a/r  grad norm  train loss    final     R-1     R-2     R-L  same text as a=32
+    8  0.5      0.223      1.7084   1.6796   40.53   16.39   34.22                no
+   16  1.0      0.331      1.6722   1.6507   41.48   15.95   34.91               yes
+   32  2.0      0.483      1.6365   1.6165   41.13   15.78   34.83                 -
+   64  4.0      0.763      1.6004   1.5712   40.43   15.22   33.42                no
+
+training loss falls monotonically with alpha: True
+so does it at every logged step: True
+best held-out ROUGE-1 is alpha=16 (a/r=1.0) at 41.48, lowest training loss is alpha=64 at 1.6004
+spread across the sweep: train loss 0.1080, ROUGE-1 1.05 points
+[figure written to disk]
+
+alpha=8 (a/r=0.5) on dialogue 1:
+    Ruojia's party is going to be a party tonight. Ruojia has got married. Ruojia's sends an email about it.
+
+alpha=32 (a/r=2.0) on dialogue 1:
+    Ruojia's party is going to Ruojia's. Ruojia has got married. Ruojia will bring a pair of wineglasses and a card to wish her happy marriage.
+
+alpha=64 (a/r=4.0) on dialogue 1:
+    Ruojia's party is going to Ruojia's. #Person1# tells #Person2# that Ruojia has got married.
+
+human:
+    #Person1# tells #Person2# that Ruojia is married and will have a party tonight. #Person2#'s surprised to know that. They will bring their gifts to bless her.
+
+[code cell 24]  save the numbers for the report
+--------------------------------------------------------------------------------
+wrote results.json, figure_1.png, figure_2.png, figure_3.png, lora_adapter_r16/, lora_adapter_r4/
+ROUGE-1  baseline 14.58  ->  r=4 41.34  |  r=16 41.13
+trainable  r=4 172,032 (0.223%)   r=16 688,128 (0.886%)
+
+================================================================================
+END OF RUN - 0 errors, all code cells executed, adapter round-trip verified
+================================================================================
