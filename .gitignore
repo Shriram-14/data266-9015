@@ -27,3 +27,9 @@ Prompt_Engineering.ipynb
 
 # Course demo shared for HW4 reference, not part of my submission.
 Demo_4_Mini_GPT.ipynb
+
+# Course demo shared for HW5 reference, not part of my submission.
+Demo_5_LoRA.ipynb
+
+# Trainer scratch directory, no checkpoints are kept in it.
+HW5/outputs/
