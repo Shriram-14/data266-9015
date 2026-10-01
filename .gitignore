@@ -36,3 +36,9 @@ HW5/outputs/
 
 # Lab 1 lives in its own team repo, tracked separately from this personal one.
 /Lab1/
+
+# Course demo shared for HW6 reference, not part of my submission.
+Demo_6_Self_Supervised_Learning.ipynb
+
+# STL-10 is 2.6 GB, downloaded by the notebook on first run.
+HW6/data/
