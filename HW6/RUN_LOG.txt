@@ -1,0 +1,430 @@
+================================================================================
+DATA 266 - Homework 6 : Self-Supervised and Contrastive Representation Learning
+RUN LOG
+================================================================================
+Shriram Dundigalla | SJSU ID 019099015
+Personal parameters (0.1) : SID4 9015, SEED 9015, SLICE 15, HP_ID 3, CLS_A 5, CLS_B 7
+                            HW6 uses SEED (all init, shuffles and augmentation draws),
+                            SLICE (start of the 10% labelled subset inside each class,
+                            and of the 20k SimCLR subset) and CLS_A / CLS_B (two of the
+                            three Part D query classes). HP_ID is waived: Parts A, B
+                            and C already produce three different models.
+
+Executed         : 2026-10-01, Google Colab, Runtime > Run all
+Hardware         : NVIDIA Tesla T4, CUDA 12.8
+Notebook         : hw6_ssl_contrastive.ipynb  (36 cells: 28 code, 8 markdown)
+Wall clock       : about 62 minutes, of which 52 min was training and 6 min the
+                   2.64 GB STL-10 download
+Result           : 0 errors, all 28 code cells executed in order 1-28
+
+HEADLINE NUMBERS
+--------------------------------------------------------------------------------
+All three rows use the SAME 500 labelled images (50 per class, 10% of the train
+split) and the SAME ResNet-18 architecture with no pretrained weights.
+
+                            test acc   top-5 NN prec   params trained
+  A  supervised, 500 labels     34.3%         35.45%     11,181,642
+  B  rotation SSL + linear    37.775%         37.71%     5,130
+  C  SimCLR + linear          52.475%         45.84%     5,130
+
+  chance                       10.00%        10.00%
+
+SimCLR wins by 18.175 points over the supervised baseline while training a
+5,130-parameter linear layer instead of all 11,181,642 weights.
+The nearest-neighbour precision agrees with the linear probe on the ordering,
+which is the useful part: the ranking is a property of the representations and
+not of the classifier bolted onto them.
+
+Pretext task sanity:
+  rotation 4-way accuracy   47.338% -> 63.566%   (chance 25%)
+  SimCLR NT-Xent loss       4.1853 -> 2.2867   (6.2364 = no learning)
+
+THE ONE NUMBER THAT NEEDS A CAVEAT
+--------------------------------------------------------------------------------
+Part A's test accuracy peaked at 38.788% partway through training and finished
+at 34.3%, while its training accuracy climbed to 71.785%. That is
+overfitting 500 images, and it is the honest reason the supervised baseline is
+reported as 34.3% rather than 38.788%: picking the best epoch would be
+choosing a model using the test set. The two linear probes do not have this
+problem, because a 5,130-parameter linear layer on frozen features has very
+little room to memorise. Part B finished at 37.775% against a best of
+38.025%, and Part C finished at its own best, 52.475%.
+
+CONFIGURATION
+--------------------------------------------------------------------------------
+Dataset          : STL-10, native 96x96 RGB, not downscaled
+                   5,000 labelled train / 8,000 test / 100,000 unlabeled
+Labelled subset  : 500 images, 50 per class, taken from index SLICE inside each
+                   class so the subset is exactly 10% and stays balanced
+Channel stats    : measured on the subset, not copied from a CIFAR tutorial
+                   mean [0.434, 0.4331, 0.4003]
+                   std  [0.2562, 0.2518, 0.2646]
+Backbone         : torchvision resnet18(weights=None), fc replaced by Identity
+                   11,176,512 parameters, 512-d features
+Part A           : 15 epochs, batch 64, Adam lr 1e-3, trained end to end
+Part B           : rotation on all 100,000 unlabeled images,
+                   15 epochs, batch 128, Adam lr 3e-4, one random
+                   90-degree rotation per image per epoch
+Part C           : SimCLR on 20,000 unlabeled images, 20 epochs,
+                   batch 256 -> 510 negatives per anchor,
+                   tau = 0.2, projection head 512-512-128
+Augmentations    : the four required ones, RandomResizedCrop, RandomHorizontalFlip, ColorJitter, RandomGrayscale
+Linear probes    : 20 epochs, batch 64, Adam lr 1e-3, encoder frozen
+Decoding         : cosine similarity throughout, embeddings L2-normalised
+
+PART D - COSINE GEOMETRY
+--------------------------------------------------------------------------------
+Derived from the 15 retrieved cosine values per encoder that the notebook stored
+in results.json; they are the same numbers printed above each neighbour in
+figures 5-7. The notebook prints the individual similarities but not this summary.
+
+  encoder             mean top-5 cos      min      spread   same-class /15
+  Rotation SSL (B)          0.9922   0.9871     0.0089            5
+  Supervised (A)            0.9626   0.9458     0.0299            5
+  SimCLR (C)                0.8999   0.8662     0.0682           11
+
+Rotation crams every image into a cone 0.0089 wide, so cosine distance has almost
+nothing left to discriminate with and the neighbours it returns come out close to
+arbitrary, despite 63.566% accuracy on its own pretext task. SimCLR's spread is
+7.7x wider, which is precisely what NT-Xent optimises for: the loss is minimised by
+pushing negatives apart. This is the sharpest result in the assignment and it is
+invisible in the accuracy table.
+
+TIMINGS
+--------------------------------------------------------------------------------
+  Part A supervised             80.4 s
+  Part B rotation pretrain    1310.3 s   (21.8 min)
+  Part B linear probe           13.3 s
+  Part C SimCLR pretrain      1705.7 s   (28.4 min)
+  Part C linear probe           13.4 s
+  ----------------------------------------
+  total training              3123.1 s   (52.1 min)
+
+The two linear probes take 13 seconds each because the frozen encoder's test
+features are computed once and reused across all 20 epochs instead of being
+recomputed every epoch. They are identical by construction: the encoder does not
+change and the evaluation transform has no randomness in it.
+
+WHAT WAS VERIFIED, NOT ASSUMED
+--------------------------------------------------------------------------------
+  the labelled subset is exactly 500 images and 50 per class     asserted in cell 4
+  the three parts share that subset                              one index list, built once
+  rotation encoder has 0 trainable parameters after freezing     asserted in cell 14
+  rotation encoder weights unchanged by probing                  conv1 compared bit-wise
+  SimCLR encoder weights unchanged by probing                    conv1 compared bit-wise
+  the three Part D queries are three different classes           asserted in cell 23
+  the same query indices are used for all three encoders         one list, reused
+  embeddings are unit norm so a dot product is cosine            mean row norm printed
+
+NOTE ON REPRODUCIBILITY (0.2)
+--------------------------------------------------------------------------------
+SEED = 9015 seeds Python, NumPy and Torch, including the CUDA generators, so the
+initialisations, the DataLoader shuffles and the augmentation draws are all
+seeded. This notebook was executed once end to end on Colab; it was not run a
+second time, because the two pretraining runs cost about 50 minutes of T4 time.
+
+Being straightforward about the limit of that: cuDNN is left in its default
+non-deterministic mode and the DataLoader uses 2 worker processes, so a rerun
+would not be expected to reproduce these numbers to the last decimal the way the
+HW5 notebook did. The gaps being reported here are 3 to 18 accuracy points, which
+is far larger than that kind of variation, and the nearest-neighbour precision
+reproduces the same ordering through a completely separate measurement.
+
+ENVIRONMENT
+--------------------------------------------------------------------------------
+Platform         : Google Colab
+GPU              : Tesla T4
+torch            : 2.11.0+cu128
+torchvision      : 0.26.0+cu128
+CUDA available   : True
+Device selected  : cuda
+DataLoader workers: 2 (Colab's core count, detected at runtime)
+
+HOW IT WAS RUN
+--------------------------------------------------------------------------------
+Upload hw6_ssl_contrastive.ipynb to Google Colab, set Runtime > Change runtime
+type > T4 GPU, then Runtime > Run all. The notebook downloads STL-10 itself on
+the first cell that needs it. The last cell bundles the figures and results.json
+into hw6_artifacts.zip for download.
+
+It also runs unchanged on a local GPU or on Apple MPS; the device is chosen at
+runtime and nothing else in the notebook is device specific.
+
+================================================================================
+CONSOLE OUTPUT
+================================================================================
+
+[code cell 1]  step 0 parameters, imports, device and seed
+--------------------------------------------------------------------------------
+SID4 9015 | SEED 9015 | SLICE 15 | HP_ID 3 | CLS_A 5 | CLS_B 7
+torch 2.11.0+cu128 | torchvision 0.26.0+cu128 | device cuda
+gpu: Tesla T4
+
+[code cell 2]  everything that decides how long this notebook runs
+--------------------------------------------------------------------------------
+native 96x96, 500 labelled images, 20000 unlabeled for SimCLR, tau=0.2
+
+[code cell 3]  load stl-10: 5k labelled train, 8k test, 100k unlabeled
+--------------------------------------------------------------------------------
+train 5000 | test 8000 | unlabeled 100000   (361s)
+image size (96, 96), mode RGB
+classes: ['airplane', 'bird', 'car', 'cat', 'deer', 'dog', 'horse', 'monkey', 'ship', 'truck']
+
+[code cell 4]  the 10% labelled subset: 50 per class starting at SLICE, so it is balanced and reused everywhere
+--------------------------------------------------------------------------------
+labelled subset: 500 of 5000 images (10%)
+per class: [50, 50, 50, 50, 50, 50, 50, 50, 50, 50]
+first five indices: [119, 120, 122, 124, 125]
+
+[code cell 5]  channel mean and std, measured on the subset instead of copied from a cifar tutorial
+--------------------------------------------------------------------------------
+mean [0.434, 0.4331, 0.4003]
+std  [0.2562, 0.2518, 0.2646]
+
+[code cell 6]  four transform pipelines: plain eval, light aug for the probes, rotation, and the simclr four
+--------------------------------------------------------------------------------
+eval  : ['ToTensor', 'Normalize']
+probe : ['RandomCrop', 'RandomHorizontalFlip', 'ToTensor', 'Normalize']
+simclr: ['RandomResizedCrop', 'RandomHorizontalFlip', 'ColorJitter', 'RandomGrayscale', 'ToTensor', 'Normalize']
+
+[code cell 7]  three dataset wrappers: random rotation, two augmented views, and the labelled subset
+--------------------------------------------------------------------------------
+dataset wrappers ready
+
+[code cell 8]  one backbone definition used by all three parts: resnet-18, no pretrained weights, 512-d output
+--------------------------------------------------------------------------------
+ResNet-18 backbone: 11,176,512 parameters, feature dim 512
+input 96x96 -> features (2, 512)
+
+[code cell 9]  shared loops: train one epoch, measure accuracy, and pull embeddings
+--------------------------------------------------------------------------------
+helpers ready, test loader holds 8000 images
+
+[code cell 10]  measure throughput before committing to the long runs, so the wait is a number and not a surprise
+--------------------------------------------------------------------------------
+rotation pipeline     627 img/s  -> Part B about 39.9 min
+simclr   pipeline     490 img/s  -> Part C about 27.2 min
+so the two pretraining runs should take roughly 67 minutes in total
+
+[code cell 11]  part a: resnet-18 trained end to end on the 500 labelled images
+--------------------------------------------------------------------------------
+500 images, batch 64, 8 steps per epoch, 120 steps total
+/tmp/ipykernel_2972/2818164415.py:42: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:836.)
+  tot += float(loss); acc += batch_acc; nb += 1
+  [supervised ep  1/15] loss 2.1489  train 21.86%  test 11.39%  1s
+  [supervised ep  2/15] loss 1.9347  train 27.24%  test 14.26%  0s
+  [supervised ep  3/15] loss 1.7304  train 35.14%  test 25.68%  0s
+  [supervised ep  4/15] loss 1.5653  train 40.88%  test 27.70%  0s
+  [supervised ep  5/15] loss 1.4713  train 43.57%  test 27.94%  0s
+  [supervised ep  6/15] loss 1.4181  train 45.03%  test 29.24%  1s
+  [supervised ep  7/15] loss 1.3437  train 47.58%  test 33.61%  0s
+  [supervised ep  8/15] loss 1.2393  train 55.02%  test 37.25%  1s
+  [supervised ep  9/15] loss 1.2238  train 55.83%  test 32.79%  0s
+  [supervised ep 10/15] loss 1.1198  train 58.64%  test 38.79%  0s
+  [supervised ep 11/15] loss 1.0561  train 62.62%  test 36.59%  1s
+  [supervised ep 12/15] loss 0.9602  train 64.80%  test 37.17%  1s
+  [supervised ep 13/15] loss 0.9177  train 65.26%  test 36.80%  0s
+  [supervised ep 14/15] loss 0.8452  train 69.56%  test 37.58%  1s
+  [supervised ep 15/15] loss 0.8087  train 71.78%  test 34.30%  0s
+
+Part A test accuracy: 34.30%  (80s)
+
+[code cell 12]  what the pretext task actually looks like
+--------------------------------------------------------------------------------
+[figure written to disk]
+
+[code cell 13]  part b: rotation pretraining on all 100k unlabeled images
+--------------------------------------------------------------------------------
+100000 unlabeled images, batch 128, 781 steps per epoch
+  [rotation ep  1/15] loss 1.0968  train 47.34%  86s
+  [rotation ep  2/15] loss 0.9461  train 54.20%  90s
+  [rotation ep  3/15] loss 0.8924  train 56.34%  87s
+  [rotation ep  4/15] loss 0.8581  train 57.66%  87s
+  [rotation ep  5/15] loss 0.8336  train 58.64%  88s
+  [rotation ep  6/15] loss 0.8124  train 59.58%  87s
+  [rotation ep  7/15] loss 0.7975  train 59.87%  88s
+  [rotation ep  8/15] loss 0.7791  train 60.67%  86s
+  [rotation ep  9/15] loss 0.7663  train 61.09%  88s
+  [rotation ep 10/15] loss 0.7563  train 61.48%  88s
+  [rotation ep 11/15] loss 0.7453  train 61.93%  87s
+  [rotation ep 12/15] loss 0.7316  train 62.52%  88s
+  [rotation ep 13/15] loss 0.7246  train 62.91%  86s
+  [rotation ep 14/15] loss 0.7131  train 62.98%  88s
+  [rotation ep 15/15] loss 0.7030  train 63.57%  87s
+
+rotation pretext accuracy after 15 epochs: 63.57%  (22 min)
+
+[code cell 14]  remove the rotation head, freeze the encoder, and check nothing in it can still learn
+--------------------------------------------------------------------------------
+encoder parameters still trainable: 0 (must be 0)
+
+[code cell 15]  train a linear classifier on the frozen rotation encoder, same 500 labelled images
+--------------------------------------------------------------------------------
+  [rot-probe ep  1/20] loss 2.2930  train 10.14%  test 11.64%  0s
+  [rot-probe ep  2/20] loss 2.1972  train 15.62%  test 23.24%  0s
+  [rot-probe ep  3/20] loss 2.1367  train 22.13%  test 22.43%  0s
+  [rot-probe ep  4/20] loss 2.0754  train 25.42%  test 30.38%  0s
+  [rot-probe ep  5/20] loss 2.0397  train 28.61%  test 29.44%  0s
+  [rot-probe ep  6/20] loss 1.9976  train 30.27%  test 33.00%  0s
+  [rot-probe ep  7/20] loss 1.9679  train 31.14%  test 33.55%  0s
+  [rot-probe ep  8/20] loss 1.9299  train 34.65%  test 34.98%  0s
+  [rot-probe ep  9/20] loss 1.8957  train 34.22%  test 33.50%  0s
+  [rot-probe ep 10/20] loss 1.8862  train 33.07%  test 35.73%  0s
+  [rot-probe ep 11/20] loss 1.8680  train 35.29%  test 35.25%  0s
+  [rot-probe ep 12/20] loss 1.8498  train 35.05%  test 32.36%  0s
+  [rot-probe ep 13/20] loss 1.8296  train 36.36%  test 35.62%  0s
+  [rot-probe ep 14/20] loss 1.8126  train 37.09%  test 36.02%  0s
+  [rot-probe ep 15/20] loss 1.8031  train 36.19%  test 37.67%  0s
+  [rot-probe ep 16/20] loss 1.7865  train 39.14%  test 36.54%  0s
+  [rot-probe ep 17/20] loss 1.7704  train 37.86%  test 37.12%  0s
+  [rot-probe ep 18/20] loss 1.7585  train 37.83%  test 37.84%  0s
+  [rot-probe ep 19/20] loss 1.7420  train 39.57%  test 38.02%  0s
+  [rot-probe ep 20/20] loss 1.7470  train 40.50%  test 37.77%  0s
+  encoder weights bit-identical after probing: True
+
+Part B test accuracy (frozen encoder + linear): 37.77%
+
+[code cell 16]  the four augmentations, twice, on one image
+--------------------------------------------------------------------------------
+[figure written to disk]
+
+[code cell 17]  nt-xent on cosine similarities at tau = 0.2
+--------------------------------------------------------------------------------
+identical views  : 0.6586
+random views     : 4.8504
+ln(2B-1) for B=64: 4.8442   <- the value a useless encoder should sit near
+
+[code cell 18]  part c: simclr on a 20k subset of the unlabeled split
+--------------------------------------------------------------------------------
+20000 images, batch 256 -> 510 negatives per anchor, 78 steps per epoch
+  [simclr ep  1/20] loss 4.1853  train  0.00%  85s
+  [simclr ep  2/20] loss 3.1870  train  0.00%  83s
+  [simclr ep  3/20] loss 2.9201  train  0.00%  83s
+  [simclr ep  4/20] loss 2.7800  train  0.00%  83s
+  [simclr ep  5/20] loss 2.7066  train  0.00%  86s
+  [simclr ep  6/20] loss 2.6403  train  0.00%  87s
+  [simclr ep  7/20] loss 2.5929  train  0.00%  86s
+  [simclr ep  8/20] loss 2.5473  train  0.00%  88s
+  [simclr ep  9/20] loss 2.5211  train  0.00%  86s
+  [simclr ep 10/20] loss 2.4742  train  0.00%  87s
+  [simclr ep 11/20] loss 2.4558  train  0.00%  88s
+  [simclr ep 12/20] loss 2.4231  train  0.00%  85s
+  [simclr ep 13/20] loss 2.4081  train  0.00%  86s
+  [simclr ep 14/20] loss 2.3776  train  0.00%  85s
+  [simclr ep 15/20] loss 2.3695  train  0.00%  85s
+  [simclr ep 16/20] loss 2.3495  train  0.00%  86s
+  [simclr ep 17/20] loss 2.3327  train  0.00%  85s
+  [simclr ep 18/20] loss 2.3185  train  0.00%  84s
+  [simclr ep 19/20] loss 2.3073  train  0.00%  84s
+  [simclr ep 20/20] loss 2.2867  train  0.00%  84s
+
+SimCLR loss 4.1853 -> 2.2867 over 20 epochs  (28 min)
+
+[code cell 19]  drop the projection head, freeze the encoder, run the same linear probe
+--------------------------------------------------------------------------------
+  [sim-probe ep  1/20] loss 2.2673  train 16.75%  test 30.26%  0s
+  [sim-probe ep  2/20] loss 1.7759  train 36.00%  test 37.75%  0s
+  [sim-probe ep  3/20] loss 1.5619  train 41.90%  test 44.99%  0s
+  [sim-probe ep  4/20] loss 1.4375  train 49.58%  test 46.23%  0s
+  [sim-probe ep  5/20] loss 1.3511  train 50.00%  test 48.75%  0s
+  [sim-probe ep  6/20] loss 1.3091  train 54.07%  test 49.66%  0s
+  [sim-probe ep  7/20] loss 1.2540  train 52.78%  test 49.40%  0s
+  [sim-probe ep  8/20] loss 1.2450  train 54.04%  test 50.46%  0s
+  [sim-probe ep  9/20] loss 1.1937  train 53.82%  test 51.01%  0s
+  [sim-probe ep 10/20] loss 1.1739  train 57.95%  test 50.59%  0s
+  [sim-probe ep 11/20] loss 1.1509  train 59.30%  test 51.40%  0s
+  [sim-probe ep 12/20] loss 1.1271  train 58.97%  test 51.61%  0s
+  [sim-probe ep 13/20] loss 1.1076  train 58.67%  test 51.66%  0s
+  [sim-probe ep 14/20] loss 1.0784  train 62.20%  test 51.48%  0s
+  [sim-probe ep 15/20] loss 1.0903  train 61.61%  test 51.27%  0s
+  [sim-probe ep 16/20] loss 1.0491  train 62.03%  test 51.98%  0s
+  [sim-probe ep 17/20] loss 1.0528  train 60.49%  test 52.21%  0s
+  [sim-probe ep 18/20] loss 1.0296  train 64.53%  test 51.92%  0s
+  [sim-probe ep 19/20] loss 1.0328  train 62.77%  test 52.15%  0s
+  [sim-probe ep 20/20] loss 1.0098  train 64.23%  test 52.48%  0s
+  encoder weights bit-identical after probing: True
+
+Part C test accuracy (frozen encoder + linear): 52.48%
+
+[code cell 20]  the three accuracies side by side
+--------------------------------------------------------------------------------
+model                          test acc   labelled images: 500 for all three
+------------------------------------------------------------------------------
+A  supervised, 500 labels        34.30%   11,181,642 trained
+B  rotation SSL + linear         37.77%   5,130 trained in the probe
+C  SimCLR + linear               52.48%   5,130 trained in the probe
+------------------------------------------------------------------------------
+best: C  SimCLR + linear
+[figure written to disk]
+
+[code cell 21]  loss curves for the two pretraining runs
+--------------------------------------------------------------------------------
+[figure written to disk]
+
+[code cell 22]  test-set embeddings from each of the three encoders
+--------------------------------------------------------------------------------
+Supervised (A)     (8000, 512)  mean row norm 1.0000  (5s)
+Rotation SSL (B)   (8000, 512)  mean row norm 1.0000  (5s)
+SimCLR (C)         (8000, 512)  mean row norm 1.0000  (6s)
+test labels: (8000,) | classes present: 10
+
+[code cell 23]  the three query images, identical across encoders
+--------------------------------------------------------------------------------
+query idx  138 -> class 5 (dog)
+query idx  152 -> class 7 (monkey)
+query idx  187 -> class 2 (car)
+
+[code cell 24]  top-5 cosine neighbours for each query under each encoder
+--------------------------------------------------------------------------------
+Supervised (A)
+  query dog      -> monkey, dog, cat, monkey, cat   (1/5 same class)
+  query monkey   -> deer, cat, monkey, cat, bird   (1/5 same class)
+  query car      -> car, truck, car, car, monkey   (3/5 same class)
+
+Rotation SSL (B)
+  query dog      -> dog, horse, monkey, horse, monkey   (1/5 same class)
+  query monkey   -> monkey, dog, cat, dog, horse   (1/5 same class)
+  query car      -> truck, truck, car, car, car   (3/5 same class)
+
+SimCLR (C)
+  query dog      -> dog, dog, monkey, dog, monkey   (3/5 same class)
+  query monkey   -> bird, monkey, monkey, monkey, monkey   (4/5 same class)
+  query car      -> car, car, car, airplane, car   (4/5 same class)
+
+[code cell 25]  one figure per query: rows are encoders, columns are the query and its five neighbours
+--------------------------------------------------------------------------------
+[figure written to disk]
+[figure written to disk]
+[figure written to disk]
+
+[code cell 26]  the same question asked over all 8000 test images instead of three
+--------------------------------------------------------------------------------
+encoder             top-5 NN prec   linear probe
+--------------------------------------------------
+Supervised (A)             35.45%         34.30%
+Rotation SSL (B)           37.71%         37.77%
+SimCLR (C)                 45.84%         52.48%
+
+[code cell 27]  write everything out for the report
+--------------------------------------------------------------------------------
+wrote results.json (21647 bytes)
+total training time: 52 min
+
+[code cell 28]  bundle the figures and results.json so they can be pulled off a colab session in one download
+--------------------------------------------------------------------------------
+  figure_1.png       463765 bytes
+  figure_2.png       149369 bytes
+  figure_3.png        78228 bytes
+  figure_4.png        94597 bytes
+  figure_5.png      1388011 bytes
+  figure_6.png      1540210 bytes
+  figure_7.png      1199001 bytes
+  results.json        21647 bytes
+
+hw6_artifacts.zip  4887380 bytes
+download started; also use File > Download > Download .ipynb for the notebook itself
+
+================================================================================
+END OF RUN - 0 errors, all 28 code cells executed, frozen-encoder checks passed
+================================================================================
