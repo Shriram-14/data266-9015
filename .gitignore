@@ -42,3 +42,6 @@ Demo_6_Self_Supervised_Learning.ipynb
 
 # STL-10 is 2.6 GB, downloaded by the notebook on first run.
 HW6/data/
+
+# FashionMNIST is 30 MB on disk once unpacked, downloaded by the notebook on first run.
+HW7/data/
