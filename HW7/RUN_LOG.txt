@@ -1,0 +1,216 @@
+HW7 run log - Shriram Dundigalla - SJSU ID 019099015
+Self-contained console output from the single run committed in hw7_autoencoders.ipynb.
+
+device                 : mps (Apple M4, Metal Performance Shaders)
+torch                  : 2.14.0
+SEED                   : 9015  (python, numpy, torch, and the shuffle generator)
+deterministic algorithms: enabled via torch.use_deterministic_algorithms(True)
+dataloader workers     : 0, so batch order is a pure function of the seed
+code cells             : 24, executed 1..24 in order
+errors                 : 0
+total training time    : 322.48 s for four models
+
+==============================================================================
+
+--- cell 1 --- pin every source of randomness before anything else touches it
+torch 2.14.0 on mps
+SEED=9015  SLICE=15  CLS_A=5  CLS_B=7  (HP_ID=3, waived)
+
+--- cell 2 --- fashionmnist as flat 784-vectors in [0,1]; left unnormalised so bce on pixels is valid
+train 60000  test 10000  input 784-d  batch 256  epochs 30
+pixel range [0.0, 1.0]  test mean 0.2868
+CLS_A=5 is Sandal, CLS_B=7 is Sneaker
+
+--- cell 3 --- figure 1: two test images per class starting at SLICE, with the two step-0 classes outlined
+wrote figure_1.png
+
+--- cell 4 --- one encoder/decoder shape for both models; the vae adds a second head and sampling, nothing else
+FCAE(
+  (enc): Sequential(
+    (0): Linear(in_features=784, out_features=512, bias=True)
+    (1): ReLU()
+    (2): Linear(in_features=512, out_features=256, bias=True)
+    (3): ReLU()
+    (4): Linear(in_features=256, out_features=32, bias=True)
+  )
+  (dec): Sequential(
+    (0): Linear(in_features=32, out_features=256, bias=True)
+    (1): ReLU()
+    (2): Linear(in_features=256, out_features=512, bias=True)
+    (3): ReLU()
+    (4): Linear(in_features=512, out_features=784, bias=True)
+  )
+)
+
+--- cell 5 --- the only capacity difference is the vae's logvar head, so measure it instead of claiming parity
+latent 32:  FC-AE 1,083,696   VAE 1,091,920   difference 8,224 = 0.76%  (one 256x32 head plus bias)
+latent  2:  FC-AE 1,068,306   VAE 1,068,820   difference   514 = 0.05%  (one 256x2 head plus bias)
+
+decoders are shape-identical, so the comparison is controlled
+
+--- cell 6 --- bce summed over pixels so reconstruction and kl share a per-image scale
+KL at mu=0, logvar=0        : 0.000000   must be exactly 0
+KL at mu=1, logvar=0        : 16.0000   expect 0.5*32 = 16.0
+BCE of exact reconstruction : 0.0008   near 0
+
+--- cell 7 --- one loop for both models; is_vae is the only branch in it
+train() and test_recon() defined; VAE reconstruction uses mu, not a sample
+
+--- cell 8 --- the two headline models, same data order, same budget
+FC-AE, latent 32
+  fcae32 epoch  1/30  train  288.318  recon  288.318  kl   0.000  test  246.082
+  fcae32 epoch  5/30  train  225.125  recon  225.125  kl   0.000  test  226.266
+  fcae32 epoch 10/30  train  217.168  recon  217.168  kl   0.000  test  218.927
+  fcae32 epoch 15/30  train  213.473  recon  213.473  kl   0.000  test  215.291
+  fcae32 epoch 20/30  train  211.421  recon  211.421  kl   0.000  test  213.469
+  fcae32 epoch 25/30  train  210.006  recon  210.006  kl   0.000  test  212.094
+  fcae32 epoch 30/30  train  209.006  recon  209.006  kl   0.000  test  211.133
+  fcae32 finished in 78.4s
+
+VAE, latent 32
+  vae32 epoch  1/30  train  311.039  recon  300.912  kl  10.128  test  275.301
+  vae32 epoch  5/30  train  247.231  recon  235.952  kl  11.278  test  234.568
+  vae32 epoch 10/30  train  241.931  recon  229.744  kl  12.187  test  227.841
+  vae32 epoch 15/30  train  239.825  recon  227.267  kl  12.558  test  225.508
+  vae32 epoch 20/30  train  238.653  recon  225.938  kl  12.715  test  224.702
+  vae32 epoch 25/30  train  237.847  recon  225.008  kl  12.839  test  223.799
+  vae32 epoch 30/30  train  237.333  recon  224.398  kl  12.936  test  223.339
+  vae32 finished in 86.4s
+
+--- cell 9 --- headline reconstruction quality, in bce per image and mse per pixel
+model      BCE/image   MSE/pixel  train sec
+FC-AE        211.133    0.008644       78.4
+VAE          223.339    0.014145       86.4
+
+VAE costs +12.206 BCE per image (+5.8%) for the KL term
+
+--- cell 10 --- per-class, because the step-0 pair are the two classes most likely to be confused
+class             FC-AE      VAE     gap
+Pullover         275.19   287.63   12.44
+Shirt            271.11   282.45   11.34
+Bag              262.58   278.04   15.46
+T-shirt/top      247.61   259.64   12.03
+Coat             246.57   258.27   11.71
+Ankle boot       196.99   208.71   11.71
+Dress            178.16   189.85   11.69
+Sandal           148.12   166.46   18.34  <- CLS_A
+Sneaker          141.67   151.74   10.08  <- CLS_B
+Trouser          143.33   150.58    7.25
+
+hardest for both: Pullover   easiest: Trouser
+Sandal (CLS_A=5) vs Sneaker (CLS_B=7): FC-AE 148.12 vs 141.67, VAE 166.46 vs 151.74
+
+--- cell 11 --- figure 2: training curves, and the vae's recon/kl split that the fc-ae has no analogue for
+wrote figure_2.png
+
+--- cell 12 --- figure 3: the same test images through both models
+wrote figure_3.png
+
+--- cell 13 --- why sampling from N(0,I) can only work for one of them: compare the codes each model actually holds
+                           FC-AE       VAE    N(0,I)
+mean of per-dim means     -0.089    -0.002     0.000
+mean of per-dim stds       1.937     0.229     1.000
+min per-dim std            1.351     0.015     1.000
+max per-dim std            2.915     1.068     1.000
+mean code L2 norm         13.396     2.524     5.657
+
+FC-AE codes sit 2.4x further from the origin than a draw from the prior, so the prior samples the wrong region entirely
+
+--- cell 14 --- a small classifier, trained once, used only as a measuring instrument for the samples below
+reference classifier: 87.01% test accuracy over 5 epochs
+it is not part of either autoencoder and is never trained on their outputs
+
+--- cell 15 --- judge samples on whether they look like a class and whether they cover all ten
+                          confidence  coverage bits  classes  sharpness
+real test images               0.867          3.314       10     0.0788
+VAE reconstructions            0.854          3.302       10     0.0527
+VAE prior samples              0.728          3.256       10     0.0476
+FC-AE prior samples            0.443          2.788       10     0.0452
+
+coverage is the entropy of the predicted-label histogram; 3.322 bits is all ten classes equally often
+
+--- cell 16 --- figure 4: the first 32 of those prior draws, decoded by each model
+wrote figure_4.png
+
+--- cell 17 --- interpolate CLS_A -> CLS_B and measure how evenly each model moves through its latent space
+interpolating test image 171 (Sandal) -> 157 (Sneaker), 11 steps
+
+          mean step   max step   max/mean
+FC-AE         0.609      0.767       1.26
+VAE           0.553      0.720       1.30
+
+and what the reference classifier makes of each step along the path:
+alpha       0.0    0.1    0.2    0.3    0.4    0.5    0.6    0.7    0.8    0.9    1.0
+FC-AE      1.00   0.99   0.99   0.98   0.97   0.92   0.74   0.66   0.90   0.97   0.99
+VAE        0.99   0.99   0.99   0.97   0.93   0.77   0.64   0.90   0.97   0.99   0.99
+
+a dip in the middle means the straight line between two codes leaves the region the decoder was trained on
+
+--- cell 18 --- figure 5: the two interpolation strips
+wrote figure_5.png
+
+--- cell 19 --- how linearly separable each latent space is, measured with a probe neither model was trained for
+FC-AE    logistic regression on 32-d codes: 82.39% test accuracy
+VAE      logistic regression on 32-d codes: 79.72% test accuracy
+
+gap 2.67 points — both spaces carry class information a linear model can read
+
+--- cell 20 --- is any of the vae's latent actually being used, or has part of it collapsed onto the prior
+active units (mean KL > 0.01 nats): 7 of 32
+total KL 12.587 nats per image
+
+top 6 dimensions by KL: 2.610 2.551 2.049 1.932 1.429 1.049
+bottom 6:               0.000 0.000 0.000 0.000 0.000 0.000
+
+decoder input weight norm, live dims : 4.2060
+decoder input weight norm, dead dims : 0.1404
+ratio                                : 30.0x
+
+mean code norm 2.524 against sqrt(active)=2.646, not sqrt(32)=5.657
+
+--- cell 21 --- figure 6: t-SNE of 3000 test codes from each model, coloured by class
+wrote figure_6.png
+
+--- cell 22 --- the same two models at latent 2, purely so the decoder's manifold can be drawn directly
+FC-AE, latent 2
+  fcae2 epoch  1/30  train  290.021  recon  290.021  kl   0.000  test  262.937
+  fcae2 epoch  5/30  train  253.730  recon  253.730  kl   0.000  test  254.548
+  fcae2 epoch 10/30  train  250.200  recon  250.200  kl   0.000  test  251.634
+  fcae2 epoch 15/30  train  248.587  recon  248.587  kl   0.000  test  250.095
+  fcae2 epoch 20/30  train  247.395  recon  247.395  kl   0.000  test  249.573
+  fcae2 epoch 25/30  train  247.029  recon  247.029  kl   0.000  test  249.131
+  fcae2 epoch 30/30  train  245.914  recon  245.914  kl   0.000  test  248.137
+  fcae2 finished in 76.5s
+
+VAE, latent 2
+  vae2 epoch  1/30  train  303.468  recon  297.161  kl   6.307  test  268.689
+  vae2 epoch  5/30  train  262.777  recon  256.468  kl   6.309  test  256.262
+  vae2 epoch 10/30  train  259.110  recon  252.731  kl   6.379  test  253.043
+  vae2 epoch 15/30  train  257.440  recon  250.971  kl   6.469  test  251.833
+  vae2 epoch 20/30  train  256.088  recon  249.556  kl   6.532  test  250.552
+  vae2 epoch 25/30  train  255.022  recon  248.414  kl   6.608  test  249.767
+  vae2 epoch 30/30  train  254.330  recon  247.670  kl   6.661  test  248.878
+  vae2 finished in 81.2s
+
+latent 2 test BCE per image:  FC-AE 248.137   VAE 248.878
+cost of dropping 32 -> 2:     FC-AE +37.004   VAE +25.540
+
+--- cell 23 --- figure 7: decoded grids over each 2-d latent, next to where the test codes actually sit
+wrote figure_7.png
+
+--- cell 24 --- everything the write-ups quote, at full precision
+==================================================================
+                                  FC-AE          VAE
+test BCE per image              211.133      223.339
+test MSE per pixel             0.008644     0.014145
+prior-sample confidence           0.443        0.728
+prior-sample coverage bits        2.788        3.256
+prior-sample sharpness           0.0452       0.0476
+latent probe accuracy %           82.39        79.72
+interp max/mean step               1.26         1.30
+mean code L2 norm                13.396        2.524
+==================================================================
+prior would give norm 5.657 | real images score confidence 0.867 at 0.0788 sharpness
+VAE active units 7/32 | reference classifier 87.01% | total train 322s on mps
+wrote results.json
+
