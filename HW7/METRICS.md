@@ -53,7 +53,11 @@ The entire capacity difference is the VAE's log-variance head, 256 × L + L para
 
 ## Generation, measured rather than eyeballed
 
-1,000 draws of `z ~ N(0, I)` are decoded by each model and scored by a reference classifier — a separate 784-256-128-10 MLP trained for 5 epochs to 87.01% test accuracy. It is never trained on either autoencoder's output. Confidence is its mean maximum softmax; coverage is the entropy in bits of the predicted-label histogram, where 3.322 bits means all ten classes equally often; sharpness is the mean absolute difference between neighbouring pixels.
+1,000 draws of `z ~ N(0, I)` are decoded by each model and scored by a reference classifier, a
+separate 784-256-128-10 MLP trained for 5 epochs to 87.01% test accuracy. It is never trained on
+either autoencoder's output. Confidence is its mean maximum softmax; coverage is the entropy in bits
+of the predicted-label histogram, where 3.322 bits means all ten classes equally often; sharpness is
+the mean absolute difference between neighbouring pixels.
 
 | | confidence | coverage, bits | classes hit | sharpness |
 |---|---|---|---|---|
@@ -64,7 +68,11 @@ The entire capacity difference is the VAE's log-variance head, 256 × L + L para
 
 The ordering is the one it should be, which is the point of including the real images and the VAE's reconstructions as reference rows: real data scores highest, reconstructions sit just below it, prior samples below that, and the FC-AE last.
 
-Two separate failures show up in the FC-AE's row. Its confidence of 0.443 says its samples do not look like any particular garment. Its coverage of 2.788 bits against the VAE's 3.256 says they are also not varied — the predicted labels pile into a few classes. That second number is the autoencoder analogue of the mode collapse discussed in Part 1, arrived at here without any adversarial training at all.
+Two separate failures show up in the FC-AE's row. Its confidence of 0.443 says its samples do not
+look like any particular garment. Its coverage of 2.788 bits against the VAE's 3.256 says they are
+also not varied: the predicted labels pile into a few classes. That second number is the autoencoder
+analogue of the mode collapse discussed in Part 1, arrived at here without any adversarial training
+at all.
 
 Sharpness is the one place the VAE is not penalised as the textbook story predicts. Both models sit far below real data (0.0788), and the VAE's samples are in fact marginally sharper than the FC-AE's (0.0476 against 0.0452). The blurring the VAE is famous for is visible in its *reconstructions* (0.0527 against real data's 0.0788), not in the comparison against the FC-AE's noise.
 
@@ -80,7 +88,10 @@ The failure is not subtle once the codes are measured. Both models were handed t
 | largest per-dimension std | 2.915 | 1.068 | 1.000 |
 | mean code L2 norm | 13.396 | 2.524 | 5.657 |
 
-The FC-AE's codes sit at radius 13.396 when a prior draw lands at 5.657 — a factor of 2.4. Nothing in its objective ever asked the codes to be small, centred or unit-scaled, so they are not. Sampling the prior queries a shell of the latent space the decoder has never been trained on, and the decoder returns what an untrained input deserves.
+The FC-AE's codes sit at radius 13.396 when a prior draw lands at 5.657, a factor of 2.4. Nothing in
+its objective ever asked the codes to be small, centred or unit-scaled, so they are not. Sampling
+the prior queries a shell of the latent space the decoder has never been trained on, and the decoder
+returns what an untrained input deserves.
 
 ## Posterior collapse in the VAE
 
@@ -101,7 +112,11 @@ Per-dimension KL falls off a cliff rather than tapering:
 
 **The VAE is using 7 of its 32 latent dimensions and has switched the other 25 off.** This is not inferred from the KL alone. If those dimensions were genuinely dead the decoder should have learned to ignore them, and it has: the first decoder layer's weight columns are 30.0× larger for the live dimensions than the dead ones.
 
-That also resolves what would otherwise look like a second failure. The VAE's mean code norm is 2.524, nowhere near the 5.657 a 32-dimensional prior draw would give — but √7 = 2.646, which is what you would expect if the codes occupy a 7-dimensional subspace. They do. Prior sampling still works because the 25 extra noise dimensions are multiplied by near-zero decoder weights and are simply discarded.
+That also resolves what would otherwise look like a second failure. The VAE's mean code norm is
+2.524, nowhere near the 5.657 a 32-dimensional prior draw would give, but √7 = 2.646, which is what
+you would expect if the codes occupy a 7-dimensional subspace. They do. Prior sampling still works
+because the 25 extra noise dimensions are multiplied by near-zero decoder weights and are simply
+discarded.
 
 This is also the honest explanation for the reconstruction gap. The FC-AE reconstructs better partly because it uses all 32 dimensions while the VAE confines itself to 7.
 
@@ -120,7 +135,10 @@ This is also the honest explanation for the reconstruction gap. The FC-AE recons
 | Sneaker ← CLS_B | 141.67 | 151.74 | 10.08 |
 | Trouser | 143.33 | 150.58 | 7.25 |
 
-The ordering is about how much of the 28×28 frame a garment fills and how much fine texture it carries. Pullover is hardest for both models and Trouser easiest, a spread of 137 BCE — larger than the 12.2 separating the two models, which is worth keeping in mind before reading much into the headline gap.
+The ordering is about how much of the 28×28 frame a garment fills and how much fine texture it
+carries. Pullover is hardest for both models and Trouser easiest, a spread of 137 BCE, larger than
+the 12.2 separating the two models, which is worth keeping in mind before reading much into the
+headline gap.
 
 The step-0 pair behaves as expected from their shapes. Sneaker (141.67 / 151.74) is easier than Sandal (148.12 / 166.46) because a sneaker is a solid silhouette while a sandal is thin straps over a lot of background. Sandal also carries the largest VAE penalty of any class at 18.34 BCE: the detail it loses first is exactly the thin high-frequency structure a 7-dimensional code has no room for.
 
@@ -142,7 +160,13 @@ Reference-classifier confidence at each step:
 
 **This is the measurement that did not go the way the textbook says it should.** The expected result was a VAE path that stays on the data manifold and an FC-AE path that wanders off it. What the numbers show is two nearly identical walks: max/mean step 1.26 against 1.30, and minimum path confidence 0.658 against 0.640.
 
-Both dip in the middle, and `figure_5.png` shows why that dip is not a failure: every frame in both strips is a plausible shoe. The uncertainty is the classifier's, not the decoder's — halfway between a sandal and a sneaker is genuinely ambiguous, and a confident answer there would be the suspicious outcome. The conclusion I draw is narrower than the one I expected: at latent 32 the VAE's advantage is specifically in **sampling the prior**, not in interpolating between codes it already has. Interpolation only needs the straight line between two real codes to be sensible, which is a far weaker requirement than the whole prior being sensible, and the FC-AE happens to satisfy it here.
+Both dip in the middle, and `figure_5.png` shows why that dip is not a failure: every frame in both
+strips is a plausible shoe. The uncertainty is the classifier's, not the decoder's: halfway between
+a sandal and a sneaker is genuinely ambiguous, and a confident answer there would be the suspicious
+outcome. The conclusion I draw is narrower than the one I expected: at latent 32 the VAE's advantage
+is specifically in **sampling the prior**, not in interpolating between codes it already has.
+Interpolation only needs the straight line between two real codes to be sensible, which is a far
+weaker requirement than the whole prior being sensible, and the FC-AE happens to satisfy it here.
 
 ## The 2-dimensional pair
 
@@ -167,7 +191,10 @@ The VAE's KL also barely moves between the two: 12.936 nats at latent 32 and 6.6
 | VAE latent 2 | 268.689 | 248.878 | 81.16 |
 | **total** | | | **322.48** |
 
-Every curve in `figure_2.png` is still descending at epoch 30, so none of these numbers is a converged one; they are a fixed, equal budget. The VAE's KL term *rises* over training, from 10.128 to 12.936 nats, which is the expected direction — the model is buying reconstruction by moving its posteriors away from the prior, and the KL is the price it pays.
+Every curve in `figure_2.png` is still descending at epoch 30, so none of these numbers is a
+converged one; they are a fixed, equal budget. The VAE's KL term *rises* over training, from 10.128
+to 12.936 nats, which is the expected direction, since the model is buying reconstruction by moving
+its posteriors away from the prior, and the KL is the price it pays.
 
 ## Correctness checks
 
@@ -189,4 +216,9 @@ Every curve in `figure_2.png` is still descending at epoch 30, so none of these 
 
 `SEED = 9015` seeds Python, NumPy and Torch; `torch.use_deterministic_algorithms(True)` is on; the shuffle generator is re-seeded before every model so all four see the same batch order; and the DataLoader runs with 0 workers so ordering is a pure function of the seed. The notebook was executed twice end to end and produced identical numbers to every printed decimal.
 
-One limit stated plainly: this reproduces on the same device. The seeding makes the run deterministic on this M4 under MPS, not portable across backends — the same notebook on CUDA or CPU will differ in the low-order digits, because the floating-point reduction orders differ. The effects reported above are large enough that this does not matter, and the one result that could plausibly be fragile — 7 active units out of 32 — is backed by a 30× separation in decoder weight norms rather than by a threshold on a single statistic.
+One limit stated plainly: this reproduces on the same device. The seeding makes the run
+deterministic on this M4 under MPS, not portable across backends. The same notebook on CUDA or CPU
+will differ in the low-order digits, because the floating-point reduction orders differ. The effects
+reported above are large enough that this does not matter, and the one result that could plausibly
+be fragile, 7 active units out of 32, is backed by a 30× separation in decoder weight norms rather
+than by a threshold on a single statistic.

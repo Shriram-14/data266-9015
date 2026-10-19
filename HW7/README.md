@@ -2,12 +2,13 @@
 
 **Shriram Dundigalla** · SJSU ID 019099015
 
-Personal parameters (section 0.1): SID4 = 9015, SEED = 9015, SLICE = 15, HP_ID = 3, CLS_A = 5,
-CLS_B = 7. SEED seeds Python, NumPy, Torch and the shuffle generator. SLICE = 15 is the offset into
-each class's own index list that selects the displayed samples. CLS_A = 5 is Sandal and CLS_B = 7
-is Sneaker, used as the interpolation endpoints and the per-class error pair — both are footwear,
-which makes them the most confusable pair available. HP_ID is waived, as the assignment allows,
-because two different models are already being built.
+Personal parameters (section 0.1): SID4 = 9015, SEED = 9015, SLICE = 15, HP_ID = 3, CLS_A = 5, CLS_B
+= 7. SEED seeds Python, NumPy, Torch and the shuffle generator. SLICE = 15 is the offset into each
+class's own index list that selects the displayed samples. CLS_A = 5 is Sandal and CLS_B = 7 is
+Sneaker, used as the interpolation endpoints and the per-class error pair. Both are footwear, so
+they share a rough silhouette, which makes the interpolation between them a real test rather than a
+trivial one. HP_ID is waived, as the assignment allows, because two different models are already
+being built.
 
 Two parts. Part 1 answers the three written questions on GANs: the architecture and the minimax
 objective, mode collapse with three mitigations, and three variants. Part 2 trains a fully
@@ -44,9 +45,9 @@ pip install torch torchvision scikit-learn scipy matplotlib
 jupyter notebook hw7_autoencoders.ipynb        # then Run All
 ```
 
-Under 6 minutes end to end on an M4: 322 seconds training the four models, the rest the
-reference classifier, t-SNE and the figures. Nothing is MPS specific — cell 1 picks MPS, CUDA
-or CPU at runtime.
+Under 6 minutes end to end on an M4: 322 seconds training the four models, the rest the reference
+classifier, t-SNE and the figures. Nothing is MPS specific: cell 1 picks MPS, CUDA or CPU at
+runtime.
 
 ## What was built
 
@@ -63,10 +64,10 @@ or CPU at runtime.
 | budget | 30 epochs, batch 256, Adam lr 1e-3, identical for all four models |
 | evaluation extras | a reference classifier at 87.01% test accuracy, used only to score samples |
 
-The two models share their encoder and decoder widths, optimiser, batch size, epoch budget and
-data order. The VAE differs in exactly three ways — a second output head, the sampling step, and
-the KL term — so every measured difference is attributable. The entire capacity gap is the
-log-variance head, 8,224 parameters or 0.76%, asserted in the notebook rather than claimed.
+The two models share their encoder and decoder widths, optimiser, batch size, epoch budget and data
+order. The VAE differs in exactly three ways, a second output head, the sampling step and the KL
+term, so every measured difference is attributable. The entire capacity gap is the log-variance
+head, 8,224 parameters or 0.76%, asserted in the notebook rather than claimed.
 
 ## Results
 
@@ -101,29 +102,28 @@ its samples do not look like any particular garment, and coverage 2.788 bits aga
 3.256 says they are not varied either. **That second number is the autoencoder analogue of the mode
 collapse described in Part 1, reached with no adversarial training at all.**
 
-`figure_4.png` is the same finding by eye — the FC-AE panel is dark, murky, near-identical smears
-of overlapping outlines, the VAE panel has recognisable sneakers, boots, pullovers and trousers.
+`figure_4.png` is the same finding by eye. The FC-AE panel is dark, murky, near-identical smears of
+overlapping outlines, the VAE panel has recognisable sneakers, boots, pullovers and trousers.
 
 ### Why the FC-AE cannot be sampled from
 
 Its codes are simply not where the prior looks. Mean code norm 13.396 against the 5.657 a
-32-dimensional prior draw gives — a factor of 2.4 — with per-dimension standard deviations from
-1.351 to 2.915 instead of 1. Nothing in its objective ever asked the codes to be centred or
-unit-scaled, so they are not, and sampling `N(0, I)` queries a shell the decoder was never trained
-on. The VAE's KL term is exactly the term that asks.
+32-dimensional prior draw gives, a factor of 2.4, with per-dimension standard deviations from 1.351
+to 2.915 instead of 1. Nothing in its objective ever asked the codes to be centred or unit-scaled,
+so they are not, and sampling `N(0, I)` queries a shell the decoder was never trained on. The VAE's
+KL term is exactly the term that asks.
 
 ### The VAE is using 7 of its 32 dimensions
 
-Per-dimension KL falls off a cliff — 2.610, 2.551, 2.049, 1.932, 1.429, 1.049, 0.959, then 0.001
-and below. Seven dimensions carry information and 25 have collapsed onto the prior.
+Per-dimension KL falls off a cliff: 2.610, 2.551, 2.049, 1.932, 1.429, 1.049, 0.959, then 0.001 and
+below. Seven dimensions carry information and 25 have collapsed onto the prior.
 
 This is checked rather than inferred from the KL alone. If those dimensions are genuinely dead the
-decoder should have learned to ignore them, and it has: the first decoder layer's weight columns
-are **30× larger** for the live dimensions than the dead ones. That also explains what would
-otherwise look like a second failure — the VAE's mean code norm of 2.524 is nowhere near 5.657, but
-√7 = 2.646, which is what codes confined to a 7-dimensional subspace should give. Prior sampling
-still works because the 25 extra noise dimensions get multiplied by near-zero weights and
-discarded.
+decoder should have learned to ignore them, and it has: the first decoder layer's weight columns are
+**30× larger** for the live dimensions than the dead ones. That also explains what would otherwise
+look like a second failure. The VAE's mean code norm of 2.524 is nowhere near 5.657, but √7 = 2.646,
+which is what codes confined to a 7-dimensional subspace should give. Prior sampling still works
+because the 25 extra noise dimensions get multiplied by near-zero weights and discarded.
 
 It is also the honest explanation for the reconstruction gap. The FC-AE reconstructs better partly
 because it uses all 32 dimensions while the VAE confines itself to 7.
@@ -138,9 +138,9 @@ I expected the VAE to interpolate visibly better. It does not.
 | VAE | 1.30 | 0.640 |
 
 Two nearly identical walks. Both dip in the middle, and `figure_5.png` shows the dip is not a
-failure — every frame in both strips is a plausible shoe. The uncertainty is the classifier's, not
-the decoder's: halfway between a sandal and a sneaker is genuinely ambiguous, and confidence there
-would be the suspicious outcome.
+failure, since every frame in both strips is a plausible shoe. The uncertainty is the classifier's,
+not the decoder's: halfway between a sandal and a sneaker is genuinely ambiguous, and confidence
+there would be the suspicious outcome.
 
 So the conclusion is narrower than the one I set out to show. **At latent 32 the VAE's advantage is
 specifically in sampling the prior, not in interpolating between codes it already holds.**
@@ -160,15 +160,15 @@ Sandal (148.12 / 166.46) because a sneaker is a solid silhouette while a sandal 
 a lot of background. Sandal also carries the largest VAE penalty of any class, 18.34 BCE: thin
 high-frequency structure is the first thing a 7-dimensional code gives up.
 
-`figure_3.png` makes the same point concretely — the dress in column four has a checkered texture
-in the original that both models replace with a smooth grey panel.
+`figure_3.png` makes the same point concretely. The dress in column four has a checkered texture in
+the original that both models replace with a smooth grey panel.
 
 ### What the 2-dimensional pair shows
 
 | | latent 32 | latent 2 | cost |
 |---|---|---|---|
 | FC-AE | 211.133 | 248.137 | +37.004 |
-| VAE | 223.339 | 248.878 | +25.539 |
+| VAE | 223.339 | 248.878 | +25.540 |
 
 At latent 2 the two are 0.742 BCE apart, against 12.206 at latent 32. **The KL term is nearly free
 once the bottleneck is tight enough**, which follows directly from the collapse result: a model
@@ -178,8 +178,8 @@ all 32, loses 37.
 `figure_7.png` is the clearest picture in the assignment. The VAE's codes fill a disc that the
 prior's 1σ and 2σ circles sit comfortably on, and nearly every cell of its decoded grid is a
 plausible garment. The FC-AE's codes spread over a range five times wider with large gaps between
-class islands, and its decoded grid has correspondingly dead regions — the empty space between the
-clusters decodes to nothing.
+class islands, and its decoded grid has correspondingly dead regions, since the empty space between
+the clusters decodes to nothing.
 
 ## Reproducibility
 
@@ -191,8 +191,8 @@ ordering is a pure function of the seed.
 
 Stated plainly: this reproduces on the same device, not across backends. The same notebook on CUDA
 or CPU will differ in the low-order digits because floating-point reduction orders differ. The
-effects reported above are far larger than that, and the one result that could plausibly be fragile
-— 7 active units out of 32 — is backed by a 30× separation in decoder weight norms rather than by a
+effects reported above are far larger than that, and the one result that could plausibly be fragile,
+7 active units out of 32, is backed by a 30× separation in decoder weight norms rather than by a
 threshold on a single statistic.
 
 What is checked rather than assumed, all asserted or printed inside the notebook: the KL is exactly
