@@ -1,0 +1,169 @@
+RUN LOG - DATA 266 Homework 8
+Shriram Dundigalla, SJSU ID 019099015
+
+Console output of the committed run of hw8_diffusion.ipynb, executed headless with:
+  jupyter nbconvert --to notebook --execute --inplace hw8_diffusion.ipynb
+
+device mps, torch 2.14.0
+three 50-epoch training arms, 2853 s of training in total
+
+==========================================================================
+
+[cell 1]
+torch 2.14.0 on mps
+
+[cell 2]
+T=100  beta 0.0001 -> 0.02  batch=128  epochs=50  lr=0.001
+SEED=9015  SLICE=15  CLS_A=5  CLS_B=7  HP_ID=3 (lr 0.0003)
+
+[cell 3]
+train 60000  test 10000  469 steps per epoch
+image (1, 28, 28)  pixel range -1.0 to 1.0
+
+[cell 4]
+   t      beta  alpha_bar  sqrt(ab)  sqrt(1-ab)
+   1   0.00010     0.9999    0.9999      0.0100
+  10   0.00191     0.9900    0.9950      0.1000
+  30   0.00593     0.9134    0.9557      0.2943
+  60   0.01196     0.6954    0.8339      0.5519
+ 100   0.02000     0.3636    0.6030      0.7978
+
+[cell 5]
+sum of betas over T=100 is 1.0050, so alpha_bar_T = 0.3636
+x_T therefore still keeps 60.3% of the original image amplitude
+the same beta range stretched over T=1000 would leave 0.00635
+a cosine schedule at this same T=100 would leave 0.00049
+so x_T here is a noisy digit, not noise. section (c) measures what that costs.
+
+[cell 7]
+t=1    max |x_t - x_0| = 0.0490  (coefficient 0.9999)
+t=100  closed-form residual = 2.38e-07
+t=100  pixel std 0.8721 against the clean images' 0.5893
+
+[cell 8]
+digit shown: test image 162, label 5
+steps shown: [0, 10, 30, 60, 100], where t=100 is the final forward step
+
+[cell 12]
+conv layers 5, minimum required 4
+ReLU applied after c1-c4 in the image path, and once inside each timestep MLP
+input (8, 1, 28, 28) -> output (8, 1, 28, 28), same shape: True
+moving t from 50 to 5 changes the output by 0.0998 per pixel
+parameters 86,241
+
+[cell 14]
+  lr 1e-3 epoch  1/50  train mse 0.23133
+  lr 1e-3 epoch 10/50  train mse 0.08421
+  lr 1e-3 epoch 20/50  train mse 0.07703
+  lr 1e-3 epoch 30/50  train mse 0.07438
+  lr 1e-3 epoch 40/50  train mse 0.07296
+  lr 1e-3 epoch 50/50  train mse 0.07200
+final train mse 0.07200 in 911.8 s
+
+[cell 15]
+  lr 3e-4 epoch  1/50  train mse 0.33903
+  lr 3e-4 epoch 10/50  train mse 0.10320
+  lr 3e-4 epoch 20/50  train mse 0.08873
+  lr 3e-4 epoch 30/50  train mse 0.08330
+  lr 3e-4 epoch 40/50  train mse 0.08055
+  lr 3e-4 epoch 50/50  train mse 0.07827
+final train mse 0.07827 in 951.4 s
+the recommended arm reaches a loss 0.00626 lower, so the rest of this notebook uses it
+
+[cell 17]
+test noise MSE  t=1 0.2592  t=10 0.1241  t=50 0.0537  t=100 0.0446
+hardest t=1 at 0.2592, easiest t=88 at 0.0426
+the early steps are hardest because almost no noise is present to recover: at t=1 the
+noise enters the input scaled by only 0.0100
+
+[cell 18]
+at t=60 the correlation between true and predicted noise is 0.9793
+
+[cell 20]
+DDPM 100 steps on 64 images, 100 network evaluations
+output range -1.12 to 1.71, mean -0.308
+real images for comparison: range -1.00 to 1.00, mean -0.735
+
+[cell 23]
+DDPM 100 steps   0.671 s    100 network evaluations
+DDIM 100 steps   0.705 s    100 network evaluations
+DDIM 50 steps    0.340 s     50 network evaluations
+DDIM 20 steps    0.131 s     20 network evaluations
+
+DDPM 100 steps   1.00x the speed of DDPM 100
+DDIM 100 steps   0.95x the speed of DDPM 100
+DDIM 50 steps    1.97x the speed of DDPM 100
+DDIM 20 steps    5.14x the speed of DDPM 100
+
+[cell 25]
+DDIM 50 run twice                      max |diff| 0.00e+00
+DDPM run twice with the same noise seed max |diff| 0.00e+00
+DDPM run twice with a different seed    max |diff| 2.641, mean 0.437
+DDIM needs no seed at all: from one x_T it always returns the same image.
+
+[cell 26]
+pair                                 mean |diff|     corr
+DDPM 100 steps vs DDIM 100 steps          0.3672   0.7156
+DDPM 100 steps vs DDIM 50 steps           0.3662   0.7166
+DDPM 100 steps vs DDIM 20 steps           0.3635   0.7199
+DDIM 100 steps vs DDIM 50 steps           0.0027   1.0000
+DDIM 100 steps vs DDIM 20 steps           0.0114   0.9997
+DDIM 50 steps vs DDIM 20 steps            0.0089   0.9998
+
+[cell 27]
+pure N(0,I) start   std 1.000  mean -0.003
+real image's x_T    std 0.871  mean -0.463
+every training example looked like the second row, never the first.
+
+[cell 28]
+cosine schedule: alpha_bar_T 0.000000, sqrt 0.00049 against the prescribed 0.6030
+  cosine epoch  1/50  train mse 0.17578
+  cosine epoch 10/50  train mse 0.05988
+  cosine epoch 20/50  train mse 0.05493
+  cosine epoch 30/50  train mse 0.05333
+  cosine epoch 40/50  train mse 0.05237
+  cosine epoch 50/50  train mse 0.05203
+final train mse 0.05203 in 989.8 s
+
+[cell 29]
+sampled the cosine model with DDPM 100 steps, DDIM 50 steps, DDIM 20 steps
+
+[cell 30]
+reference classifier test accuracy 98.45%
+
+[cell 31]
+                          confid  coverage  classes  sharpness     ink  pixel std
+real test images           0.984     3.310       10     0.1299   0.124     0.5968
+DDPM 100 steps             0.827     2.612       10     0.3436   0.349     0.8308
+DDIM 50 steps              0.820     2.472       10     0.4268   0.388     0.8030
+DDIM 20 steps              0.820     2.478       10     0.4240   0.387     0.8002
+DDPM from a real x_T       0.925     3.185       10     0.1257   0.116     0.5799
+cosine, DDPM 100           0.810     2.922       10     0.1618   0.171     0.6836
+cosine, DDIM 50            0.708     2.569       10     0.3573   0.671     0.8369
+cosine, DDIM 20            0.572     1.466        6     0.2748   0.927     0.4485
+
+coverage is in bits, 3.322 would be all ten digits equally often
+confidence is unreliable on its own here: a classifier trained only on digits still
+returns a confident label for texture. ink fraction and sharpness are the honest columns.
+
+[cell 33]
+at the final step the prescribed schedule leaves 0.6030 of the image and the cosine schedule leaves 0.00049
+
+[cell 34]
+conv layers 5, parameters 86,241
+final train mse  prescribed 0.07200  HP_ID 0.07827  cosine 0.05203
+alpha_bar_T 0.3636 so x_T keeps 60.3% of the signal
+DDIM 20 is 5.14x faster than DDPM 100 and uses 5x fewer network evaluations
+ink fraction  real 0.124  prescribed DDPM 0.349  cosine DDPM 0.171
+DDIM 50 vs 20 agreement corr 0.9998
+total training 2853 s for three runs
+wrote results.json
+
+==========================================================================
+
+No cell raised an exception and no cell wrote to stderr.
+Nine figures were written to figure_1.png through figure_9.png and are also
+embedded inline in the committed notebook.
+Every measured value in results.json reproduced exactly across two full runs on
+this machine; only wall-clock timings moved.
+
