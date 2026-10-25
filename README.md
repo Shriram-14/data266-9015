@@ -18,6 +18,7 @@ all six, so each one records which it used and where.
 | `hw5` | `HW5/` | LoRA fine-tuning, five trained adapters across two ranks and three alpha scalings |
 | `hw6` | `HW6/` | Self-supervised learning: SimCLR contrastive pretraining on STL-10, with nearest-neighbour retrieval |
 | `hw7` | `HW7/` | Written answers on GANs, and a fully connected autoencoder against a VAE on FashionMNIST |
+| `hw8` | `HW8/` | A mini diffusion model on MNIST: forward diffusion, a noise-prediction CNN, DDPM reverse sampling and DDIM sampling at 100, 50 and 20 steps |
 
 Each folder holds the notebook that produced that assignment, executed with its outputs intact,
 plus its figures and its `results.json` where it has one. Every folder carries an `AI_USE.md`, and
@@ -28,6 +29,6 @@ Each assignment is tagged, so `git checkout hw5` gives that submission as it was
 
 ## What is not in here
 
-Datasets are downloaded by the notebooks on first run rather than committed, so STL-10 for HW6 and
-FashionMNIST for HW7 are absent by design. The course demo notebooks and templates handed out in
-class are also left out, since they are not my work.
+Datasets are downloaded by the notebooks on first run rather than committed, so STL-10 for HW6,
+FashionMNIST for HW7 and MNIST for HW8 are absent by design. The course demo notebooks and
+templates handed out in class are also left out, since they are not my work.
