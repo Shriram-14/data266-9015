@@ -51,29 +51,37 @@ disk, then set `RUN_VLLM = True` and re-run from the config cell down through th
 The Hugging Face pipeline baseline runs either way, so Table HW4.1 is never empty — it just has one
 engine in it instead of two.
 
-### 4. The second card
-
-Part A, Part D and Table HW4.5.1 are all written per card, so a second card is needed. Switch
-`PROFILE` to `colab_t4` for a T4 session, or `lab_gpu` on the lab hardware, and run the same
-notebook unchanged. The batch ladder and the vLLM model size are the only things the profile
-changes.
-
-Results are written under `measurements/<gpu-slug>/`, keyed off the GPU name reported by the driver.
-The Part A plot, the max-batch ratio cell and Table HW4.1 all glob across `measurements/*/`, so once
-two cards have run, the two-card comparisons assemble themselves from the files on disk. No code
-changes are needed to compare cards.
-
 ### Cost
 
-On Colab the burn rate is roughly 5.4 compute units per hour for the A100 and 1.2 for the T4, and a
-full pass is well under two hours on either, so both cards together cost under about ten units.
-Units are charged on wall-clock connected time rather than GPU utilisation, so disconnect the
-runtime as soon as a pass finishes.
+On Colab the 40 GB A100 burns roughly 5.4 compute units per hour and a full pass is well under two
+hours, so the whole assignment costs under about ten units. Units are charged on wall-clock
+connected time rather than GPU utilisation, so disconnect the runtime as soon as a pass finishes.
 
-Part C is the exception: no Colab tier gives two GPUs in one session, so the DDP run has to happen
-either on the lab's assigned pairing or on Kaggle's free 2x T4, which costs no compute units. On a
-single-GPU runtime the notebook validates the DDP script at world size 1 and says plainly that
-scaling efficiency and interconnect bandwidth are not applicable until it runs on a real pairing.
+## One card, and what that costs
+
+Only the 40 GB A100 is available for this assignment, so every per-card table reports that one
+card. Three things in the brief assume two, and this is what the notebook does instead.
+
+The **max-batch to VRAM ratio** in Part A is answered from the memory model rather than left blank.
+Peak memory against batch size is a straight line, and its intercept is exactly what the question
+is about: the weights, gradients, optimiser state and CUDA context paid before the first sample
+exists, which do not grow with the card. Since batch size divides into VRAM *minus* that intercept,
+the max-batch ratio between two cards is `(V2 - F) / (V1 - F)` rather than `V2 / V1` — always
+further from 1 than the VRAM ratio, in whichever direction, and more so as `F` takes a bigger share
+of the smaller card. The notebook fits `F`, the per-sample cost and the R squared from the measured
+ladder, checks the fit against the rung that actually OOMed, and predicts the max batch for 15, 24
+and 80 GB cards. Those are labelled as predictions, not measurements.
+
+The **two-card throughput plot** and the **two-card serving comparison** are one line and one card's
+rows. Both are built by globbing `measurements/*/`, so a second card would fill them in with no code
+change.
+
+**Both UUID captures** becomes one, in `artifacts/experiment_info_<slug>.json`, with the UUID,
+driver version and compute capability.
+
+Part C is a separate matter: no Colab tier gives two GPUs in one session, so the notebook validates
+the DDP script at world size 1 and states plainly that scaling efficiency and interconnect bandwidth
+are not applicable until it runs on a real pairing.
 
 ### Install
 
@@ -99,13 +107,13 @@ that moved. That is what the assignment means by measuring the techniques one at
 | section | what it produces |
 |---|---|
 | HW4.a | the fine-tune, per-epoch losses, save/reload inference, confusion matrix, per-class precision and recall, five misclassified examples from the worst class |
-| Part A | the batch ladder to OOM, throughput and peak memory at each rung, `fig3`, the max-batch ratio against the VRAM ratio |
+| Part A | the batch ladder to OOM, throughput and peak memory at each rung, `fig3`, and the fitted memory model behind the max-batch-to-VRAM ratio |
 | Part B | AMP, gradient checkpointing, gradient accumulation and an 8-bit optimiser measured separately, then the best combination, ranked in Table HW4.5.1 by memory saved per unit of throughput lost |
 | Part C | `ddp_train.py` launched through `torch.distributed.run`, with gradient-sync cost measured as the difference between a synced step and a `no_sync` step that still runs the optimiser |
 | Part D | `serve_bench.py` in a subprocess, HF pipeline baseline against vLLM at batch 1, 8 and 32, p50 and p95 latency, and KV cache memory against context length |
 | Part E | GPU-hours for one full fine-tune, the configuration I would actually use, and the METRICS fragment for that card |
 
-Three markdown cells are deliberately left as prompts to fill in after the real runs: the diagnoses
+Three markdown cells are deliberately left as prompts to fill in after the real run: the diagnoses
 for the five misclassified examples, the Part C write-up, and the batch-size answer HW4.a asks for.
 They need the measured numbers in front of them.
 
