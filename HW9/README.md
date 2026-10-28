@@ -68,15 +68,24 @@ Run it twice. `SMOKE = True` in the config cell is the default and gives a cheap
 before any money is spent. Once that passes, set `SMOKE = False` and run all again for the
 graded pass.
 
-Expected cost of the graded pass on a T4, which is 16 GB and sm75 so every mixed-precision path
-is float16 with a gradient scaler rather than bfloat16:
+Cost of the graded pass, projected from the measured smoke run on a Tesla T4 (15,360 MiB,
+compute capability 7.5, driver 580.82.07, torch 2.11.0+cu130, diffusers 0.42.0):
 
-| stage | roughly |
-|---|---|
-| encoding 60,000 images at 128x128 through the VAE | 8-15 min, once |
-| 50 epochs of U-Net training on the cached latents | 45-90 min |
-| sampling 64 images over 1000 reverse steps | 1-3 min |
-| total | about 1.5-2 hours, call it 3 compute units |
+| stage | measured on 2,048 images | projected for 60,000 |
+|---|---|---|
+| VAE encoding | 146 images/s, peak 1.35 GB | about 7 min, once |
+| U-Net training | 4 optimiser steps/s at batch 128, peak 2.36 GB | 117 s/epoch, so 1.6 h for 50 |
+| sampling 1000 reverse steps | 24 ms/step at batch 32, peak 1.63 GB | 1-2 min for 64 images |
+| total | | about 1.9 h, near 3.5 compute units |
+
+Peak memory never exceeded 2.4 GB of the 15.4 GB available, so the T4 is not the binding
+constraint here; wall-clock is.
+
+One correction to something I wrote before running it. `torch.cuda.is_bf16_supported()` answers
+`True` on this T4, which contradicts the flat claim that an sm75 card has no bfloat16. The
+function counts emulated support. Native bfloat16 arrives with sm80, so float16 with a gradient
+scaler is still the right choice on this card, but the notebook now reports native and emulated
+support separately rather than printing a single flag that reads as a contradiction.
 
 The reason that is affordable at all is that the VAE is the expensive component and it only runs
 once. Encoding writes posterior means and standard deviations to disk — about 250 MB in float16
@@ -126,6 +135,44 @@ graded run too, not just the smoke pass. Three changes:
 
 The latent cache filename carries the VAE precision, so this change invalidates the old cache
 automatically rather than silently mixing latents from two different encoders.
+
+The fix held: the next smoke run completed with 100% finite pixels and no non-finite step
+anywhere in the chain. It also confirmed the diagnosis quantitatively. The traced latent scale
+climbed 1.02 → 3.47 → 8.41 → ... → 215.55 while the predicted noise sat flat at a magnitude of
+0.107 for the entire chain, which is what a network that has learned almost nothing looks like:
+a near-constant output regardless of input.
+
+That 215.55 initially looked wrong, because it is larger than the 157x I had quoted as the
+ceiling. The 157x figure was incomplete. It is the amplification applied to the *initial* latent,
+but the posterior noise injected at every step is also amplified by whatever remains of the
+chain, which raises the endpoint. Simulating the identical chain with the model replaced by
+epsilon = 0 gives std 221.07, so the measured 215.55 is 97.5% of it and the denoiser was
+cancelling only 2.5% of the growth after 32 optimiser steps.
+
+That reference chain is now computed in the notebook, because it turns the final latent scale
+from a raw number into a calibrated one: 0% is a model that predicts nothing, 100% is a model
+that holds the latent at the training scale. It is the single most informative number about
+sample quality in the whole notebook, and it costs no model forward passes to produce.
+
+## What the smoke run established about the data
+
+Two measurements from the proof-of-run are worth carrying into the write-up because they are
+properties of the data rather than of the model, and the full run will not change them.
+
+The VAE round trip is very accurate on this dataset: MSE 0.000696 in the VAE's own space and
+0.002174 against the original 28x28 images. The posterior standard deviation averages 0.0006,
+meaning the encoder is very nearly deterministic here — unsurprising, since upscaled 28x28
+greyscale garments carry far less information than the natural images the VAE was fitted to.
+Decoding without undoing the scaling factor costs 504 times the error, which is what makes the
+1/s step worth demonstrating rather than just asserting.
+
+More interesting: the scaling factor does not actually standardise this dataset. The raw latents
+have standard deviation 6.943, and multiplying by 0.18215 gives 1.265 rather than 1.0. The
+constant was calibrated on natural images, not on upscaled FashionMNIST, so the latents fed to
+the diffusion process are about 26% wider than the unit variance the schedule assumes. The
+forward process still works, but it is a real mismatch between the prescribed constant and this
+data, and the measured per-timestep latent standard deviations (1.41 at t=0 falling to 0.99 at
+t=1000) show it being washed out as the unit-variance noise term comes to dominate.
 
 ## A note on the prescribed learning rate
 
