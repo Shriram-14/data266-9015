@@ -25,31 +25,37 @@ the real runs, because they have to quote measured numbers.
 
 ## How to run it
 
-### 1. Smoke pass
+### The reported run
 
-Upload the notebook, attach an A100 runtime, and run top to bottom with the config cell left alone:
+Upload the notebook, attach an A100 runtime, and run top to bottom. The committed config is the one
+the reported numbers come from:
 
 ```python
 PROFILE = "colab_a100"
-SMOKE = True
-RUN_VLLM = False
+SMOKE = False
+RUN_VLLM = True
 ```
 
-That is 800 rows and one epoch, which is only there to prove every cell works. It takes a few
-minutes. Nothing in the smoke pass is reportable.
+That is the full 5,000 rows and three epochs, and it fills
+`measurements/nvidia-a100-sxm4-40gb/`. Roughly 50 to 60 minutes on a 40 GB A100.
 
-### 2. Real pass
+### Smoke pass
 
-Set `SMOKE = False` and run top to bottom again. That is the full 5,000 rows and three epochs, and
-it fills `measurements/nvidia-a100-sxm4-40gb/`.
+Setting `SMOKE = True` cuts it to 800 rows and one epoch, which proves every cell works in a few
+minutes. Nothing in a smoke pass is reportable — the per-epoch validation curve needs more than one
+epoch, and 560 training rows is not enough for the minority class to be predicted at all.
 
-### 3. vLLM
+### If the serving section fails
 
-`RUN_VLLM` is off by default on purpose. Installing vLLM usually upgrades torch and forces a runtime
-restart, which would throw away the training results. So finish step 2 first, let everything land on
-disk, then set `RUN_VLLM = True` and re-run from the config cell down through the serving section.
-The Hugging Face pipeline baseline runs either way, so Table HW4.1 is never empty — it just has one
-engine in it instead of two.
+vLLM installs itself and the benchmark runs in a subprocess, so an install that upgrades torch
+cannot take the kernel down with it. Every section writes to disk as it finishes, so the serving
+cells can be re-run on their own without repeating the training. The Hugging Face pipeline baseline
+runs either way, so Table HW4.1 is never empty — at worst it has one engine in it instead of two.
+
+Two things that have bitten this already, both now handled: the subprocess needs the card, so the
+cells hand back the allocator's cache first and print what the kernel is still holding; and vLLM
+refuses a `max_model_len` above the model's own `max_position_embeddings`, which is 2048 for
+`opt-1.3b`.
 
 ### Cost
 
