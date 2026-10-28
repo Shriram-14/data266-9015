@@ -93,6 +93,40 @@ rather than dying partway through a ten-minute pass.
 If encoding turns out slower than expected, `N_TRAIN` in the config cell caps the number of
 images; everything downstream adapts.
 
+## The float16 sampling hazard, found on the first Colab pass
+
+The first smoke run on Colab died in the sample-statistics cell with
+`autodetected range of [nan, nan] is not finite`: every generated pixel was NaN. Figures 1 and 2
+had rendered correctly, and those decode real encoded latents through the same VAE, so the
+decoder was not broken — something about the *sampled* latents was.
+
+The reverse chain multiplies the latent by the product of 1/sqrt(alpha_t) over all 1000 steps,
+which is 1/sqrt(alpha_bar_T) = 157. Nothing in the update opposes that growth except the epsilon
+subtraction, so an accurate denoiser holds the latent near unit scale while an inaccurate one
+lets it inflate toward 157 times its starting size. A U-Net's attention logits scale with the
+square of its input, so a latent at 157 puts the internals well past the float16 ceiling of
+65,504; the first overflow becomes an inf, and one inf propagates to every pixel. Training never
+hits this because its inputs are real encoded latents at unit scale. Separately,
+`sd-vae-ft-mse` ships `force_upcast: true` in its own config, which is its authors flagging
+float16 as unsafe for this VAE.
+
+So float16 sampling is a measurement hazard rather than an optimisation. It converts "the model
+is undertrained" into "all the images are NaN", which reads as a crash instead of a result —
+and since the prescribed learning rate was always likely to underfit, it would have hit the
+graded run too, not just the smoke pass. Three changes:
+
+- The VAE weights stay float32. Encoding still runs under float16 autocast, because that pass is
+  well conditioned and it is the only one that happens 60,000 times; decoding runs in pure
+  float32, because decoding is where the overflow occurs and it only happens a few hundred times.
+- Sampling runs in float32 (`SAMPLE_FP32`), which costs a couple of minutes over 1000 steps.
+- The sampler traces the latent scale down the chain and records the first non-finite step, so
+  divergence is a reported number rather than something inferred from a blank figure. The
+  statistics cell and the figures now report the finite fraction instead of failing on it, and
+  diverged tiles render as flat grey.
+
+The latent cache filename carries the VAE precision, so this change invalidates the old cache
+automatically rather than silently mixing latents from two different encoders.
+
 ## A note on the prescribed learning rate
 
 This is worth stating before the run rather than explaining after it. The reference DDPM trains
