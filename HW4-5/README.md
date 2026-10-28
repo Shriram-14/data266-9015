@@ -17,11 +17,14 @@ with SEED = 9015, which also seeds training initialisation.
 | `README.md` | this file |
 | `figures/` | the figures the notebook writes |
 | `measurements/<gpu-slug>/` | one folder of CSVs and `results.json` per card the notebook ran on |
-| `artifacts/` | the GPU identity capture, the saved fine-tuned model, the tokenized split |
 | `ddp_train.py`, `serve_bench.py` | written by the notebook at run time, not hand-edited |
+| `METRICS.md` | every measured number, with the single-card caveats and one open measurement issue |
+| `RUN_LOG.txt` | the committed run's console output, plus the reservation and GPU-hour records |
+| `AI_USE.md` | the four required questions, built around the memory table that came back wrong |
 
-`METRICS.md`, `RUN_LOG.txt`, `AI_USE.md` and the reservation and GPU-hour records are added after
-the real runs, because they have to quote measured numbers.
+`artifacts/` is not committed. It holds the GPU identity capture, the 439 MB fine-tuned checkpoint
+and the tokenized split, all of which the notebook regenerates; only the identity capture's contents
+are reproduced, in `METRICS.md` and `RUN_LOG.txt`.
 
 ## How to run it
 
@@ -59,9 +62,11 @@ refuses a `max_model_len` above the model's own `max_position_embeddings`, which
 
 ### Cost
 
-On Colab the 40 GB A100 burns roughly 5.4 compute units per hour and a full pass is well under two
-hours, so the whole assignment costs under about ten units. Units are charged on wall-clock
-connected time rather than GPU utilisation, so disconnect the runtime as soon as a pass finishes.
+On Colab the 40 GB A100 burns roughly 5.4 compute units per hour at $0.10 a unit, and one full pass
+is well under an hour. The whole assignment came to 4 to 5 hours of connected time, roughly 21 to 27
+units or about $2.15 to $2.70, across a smoke pass, three discarded passes and the final run. Units
+are charged on connected wall-clock time rather than GPU utilisation, so idle time while reading
+output is billed too; disconnect as soon as a pass finishes. `RUN_LOG.txt` has the full record.
 
 ## One card, and what that costs
 
@@ -119,9 +124,10 @@ that moved. That is what the assignment means by measuring the techniques one at
 | Part D | `serve_bench.py` in a subprocess, HF pipeline baseline against vLLM at batch 1, 8 and 32, p50 and p95 latency, and KV cache memory against context length |
 | Part E | GPU-hours for one full fine-tune, the configuration I would actually use, and the METRICS fragment for that card |
 
-Three markdown cells are deliberately left as prompts to fill in after the real run: the diagnoses
-for the five misclassified examples, the Part C write-up, and the batch-size answer HW4.a asks for.
-They need the measured numbers in front of them.
+The written sections — the diagnoses for the five misclassified examples, which to apply first and
+which to skip on a 32 GB card, the Part C write-up and the batch-size answer HW4.a asks for — are
+written against the committed run's numbers and are in the notebook alongside the cells that
+produced them.
 
 ## Measurement notes
 
@@ -146,6 +152,14 @@ batch 16 the activations are a small part of the peak, so that is not where the 
 The technique ladder already visits every arm at every rung, so the memory and throughput columns
 are taken at the largest batch every technique reached, and the batch-16 figures are printed
 underneath as the accuracy run.
+
+**Two memory offsets, one understood and one not.** HW4.a keeps its model resident so the next cell
+can save and reload it, which leaves one fp32 copy of BERT (0.438 GB) on the card for everything
+after it; that accounts exactly for HW4.a reporting 2.661 GB at batch 16 where the ladder reports
+3.104 GB, and it is constant across arms so no difference is affected. Separately, the fixed-batch
+run and the ladder disagree at batch 16 by exactly one such copy for three arms and two for the
+8-bit optimiser, with zero disagreement for the baseline. That one is quantified but unexplained, so
+every memory claim is quoted from the ladder. Both are written up in `METRICS.md`.
 
 Two more choices worth flagging because they affect how the numbers read:
 

@@ -1,0 +1,84 @@
+{
+  "engine": "vllm",
+  "model": "facebook/opt-1.3b",
+  "new_tokens": 64,
+  "gpu": "NVIDIA A100-SXM4-40GB",
+  "configs": [
+    {
+      "config": "vLLM, batch 1",
+      "tokens_per_s": 55.68979147003018,
+      "p50_latency_ms": 1141.297459602356,
+      "p95_latency_ms": 1231.7705750465393,
+      "requests": 32,
+      "total_tokens": 2048,
+      "wall_s": 36.775142192840576
+    },
+    {
+      "config": "vLLM, batch 8",
+      "tokens_per_s": 414.1065826864335,
+      "p50_latency_ms": 1238.7797832489014,
+      "p95_latency_ms": 1250.0715255737305,
+      "requests": 32,
+      "total_tokens": 2048,
+      "wall_s": 4.945586681365967
+    },
+    {
+      "config": "vLLM, batch 32",
+      "tokens_per_s": 1615.3401298487606,
+      "p50_latency_ms": 1267.829179763794,
+      "p95_latency_ms": 1267.829179763794,
+      "requests": 32,
+      "total_tokens": 2048,
+      "wall_s": 1.2678444385528564
+    }
+  ],
+  "kv": {
+    "max_model_len": 2048,
+    "gpu_memory_utilization": 0.85,
+    "layers": 24,
+    "kv_heads": 32,
+    "head_dim": 64,
+    "bytes_per_token_analytic": 196608,
+    "cache_config_path": "llm_engine.vllm_config.cache_config",
+    "num_gpu_blocks": 10424,
+    "block_size": 16,
+    "total_cache_tokens": 166784,
+    "gb_at_batch_8_by_context": {
+      "128": 0.201,
+      "256": 0.403,
+      "512": 0.805,
+      "1024": 1.611,
+      "2048": 3.221
+    },
+    "probe_batch8": {
+      "128": {
+        "ok": true,
+        "seconds": 0.18,
+        "prompt_tokens": 128
+      },
+      "256": {
+        "ok": true,
+        "seconds": 0.177,
+        "prompt_tokens": 256
+      },
+      "512": {
+        "ok": true,
+        "seconds": 0.18,
+        "prompt_tokens": 512
+      },
+      "1024": {
+        "ok": true,
+        "seconds": 0.186,
+        "prompt_tokens": 1024
+      },
+      "2048": {
+        "ok": false,
+        "reason": "longer than the model's context window"
+      }
+    },
+    "cache_limited_context_at_batch_8": 20848,
+    "longest_context_at_batch_8": 2048,
+    "concurrent_full_length_requests": 81,
+    "cache_gb_analytic": 32.791
+  }
+}

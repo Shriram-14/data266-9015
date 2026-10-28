@@ -1,0 +1,19 @@
+{
+  "engine": "hf",
+  "model": "facebook/opt-1.3b",
+  "new_tokens": 64,
+  "gpu": "NVIDIA A100-SXM4-40GB",
+  "configs": [
+    {
+      "config": "HF pipeline, batch 1",
+      "tokens_per_s": 63.81968612630144,
+      "p50_latency_ms": 972.383975982666,
+      "p95_latency_ms": 1449.793004989624,
+      "requests": 16,
+      "total_tokens": 1024,
+      "wall_s": 16.04520583152771
+    }
+  ],
+  "kv": {},
+  "peak_mem_gb": 2.659337216
+}

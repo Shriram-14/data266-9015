@@ -1,0 +1,18 @@
+{
+  "world_size": 1,
+  "backend": "nccl",
+  "batch_per_rank": 16,
+  "global_batch": 16,
+  "steps": 40,
+  "amp": false,
+  "seconds_with_sync": 3.2449185848236084,
+  "seconds_without_sync": 3.150742769241333,
+  "samples_per_s_global": 197.2314507344689,
+  "comm_seconds_per_step": 0.0023543953895568846,
+  "comm_fraction_of_step": 0.029022551142803086,
+  "grad_bytes": 437938188,
+  "allreduce_seconds": 4.5680999755859374e-05,
+  "allreduce_bus_bandwidth_gbps": null,
+  "peak_mem_gb": 3.488957952,
+  "gpu": "NVIDIA A100-SXM4-40GB"
+}

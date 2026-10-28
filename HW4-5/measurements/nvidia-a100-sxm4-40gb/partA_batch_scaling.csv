@@ -1,0 +1,8 @@
+batch_size,ok,samples_per_s,peak_mem_gb,peak_reserved_gb,epoch_seconds_est,steps_measured
+8,True,163.36,2.683,2.896,21.4,40
+16,True,194.21,3.102,3.538,18.0,40
+32,True,214.99,4.453,4.775,16.3,40
+64,True,230.43,7.027,7.348,15.2,40
+128,True,242.26,12.28,12.581,14.4,40
+256,True,248.33,22.661,23.109,14.1,33
+512,False,,,,,0

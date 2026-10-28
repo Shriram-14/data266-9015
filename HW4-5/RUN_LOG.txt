@@ -1,126 +1,491 @@
-RUN LOG - DATA 266 Homework 4.5
+RUN LOG - DATA 266 Homework 4.5 / GPU Assignment II
 Shriram Dundigalla, SJSU ID 019099015
 
-Console output of the committed run of gpu_assignment_2.ipynb, executed top to bottom
-in one session on Google Colab with a single A100 40 GB.
+Console output of the committed run of gpu_assignment_2.ipynb, run on Google Colab
+with a single NVIDIA A100-SXM4-40GB.
 
 profile colab_a100, SMOKE = False, RUN_VLLM = True
-[FINAL] gpu, [FINAL] driver, torch [FINAL]
-[FINAL] total wall clock
+NVIDIA A100-SXM4-40GB, UUID GPU-47106310-29d6-a17f-9da2-7bef2e0d06c6
+driver 580.82.07, compute capability 8.0, torch 2.11.0+cu130, python 3.13.16
+run timestamp 2026-10-28T21:11:12Z
 
-Reservation record and GPU-hour record are at the end of this file.
+On the execution counts below. Cells 1 to 23 are one uninterrupted top-to-bottom pass.
+The serving section was then re-run in place after a fix to the KV cache measurement, so
+its counts resume at 39 rather than 24. They remain strictly increasing in cell order, so
+no cell ran out of sequence, and the serving section depends on nothing but the config
+cell and what is already on disk. The gap at 42 was a scratch cell used to zip the
+artifacts for download; it is not part of the notebook.
+
+vLLM's engine prints several hundred lines of its own start-up logging. Those lines are
+in the committed notebook; here they are collapsed to the ones that carry a measurement.
 
 ==========================================================================
 
-[cell 1]   environment check
-[FINAL]
+[cell 1]  environment check
+torch          present
+transformers   present
+datasets       present
+sklearn        present
+pandas         present
+matplotlib     present
+accelerate     present
 
-[cell 2]   config
-[FINAL]
+[cell 2]  config
+profile colab_a100  smoke False  device cuda
+torch 2.11.0+cu130  rows 5000  epochs 3  max_len 128
 
-[cell 3]   card identity, the UUID capture
-[FINAL]
+[cell 3]  card identity, the UUID capture
+gpu_name             NVIDIA A100-SXM4-40GB
+gpu_uuid             GPU-47106310-29d6-a17f-9da2-7bef2e0d06c6
+memory_total_smi     40960 MiB
+driver_version       580.82.07
+compute_capability   8.0
+bf16_supported       True
+device_count         1
+amp dtype            torch.bfloat16 (loss scaler: False)
+tf32                 off, so the baseline is true fp32
+writing measurements to measurements/nvidia-a100-sxm4-40gb/
 
-[cell 5]   data, exact row range
-[FINAL]
+[cell 5]  data, exact row range
+source cardiffnlp/tweet_eval/sentiment (train split)
+rows available 45615, requested 5000 starting at SLICE=15
+exact row range used: 15 to 5014 inclusive, 5000 rows
+labels ['negative', 'neutral', 'positive']
+neutral     2292
+positive    1937
+negative     771
 
-[cell 6]   tokenize and split
-[FINAL]
+[cell 6]  tokenize and split
+split with SEED=9015: {'train': 3500, 'val': 750, 'test': 750}, fractions [0.7, 0.15, 0.15]
+token length 128, vocab 30522
+probe set: train split tiled 8x to 28000 rows, enough for batch 4096
 
-[cell 8]   the single training path used by every arm
-[FINAL]
+[cell 8]  the single training path used by every arm
+bitsandbytes available: False
+probe steps 40 max, sample budget 8192, so batch 16 probes for 40 steps and batch 4096 for 4
+baseline batch 16, epochs 3
 
 [cell 10]  HW4.a baseline fine-tune, per-epoch losses
-[FINAL]
+ epoch  train_loss  val_loss  val_acc
+     1      0.8243    0.6861   0.6813
+     2      0.5283    0.7896   0.6680
+     3      0.2668    1.0469   0.6587
+
+train wall clock 55.5 s  peak memory 2.661 GB  throughput 189.1 samples/s
+validation loss was lowest at epoch 1; validation accuracy peaked at epoch 1
+trained 2 epoch(s) past the best val loss, which cost +0.3608 val loss and -0.0227 val accuracy
+
+[cell 11]  
+(no console output; this cell draws a figure)
 
 [cell 12]  save, reload from disk, inference on my own text
-[FINAL]
+saved to /content/artifacts/bert_finetuned, 439 MB
+  neutral   0.612  the lab gpu queue is finally empty, got my run through in one shot
+  neutral   0.953  spent four hours on an OOM error that was a typo in the batch size
+  neutral   0.975  the shuttle leaves at 4 and arrives at 5
 
 [cell 13]  test confusion matrix and per-class precision and recall
-[FINAL]
+test loss 1.0449  test accuracy 0.6640
+
+class      precision   recall      f1  support
+negative       0.476    0.783   0.592      115
+neutral        0.685    0.645   0.665      344
+positive       0.785    0.639   0.705      291
+
+confusion matrix, rows are true, columns are predicted
+          negative  neutral  positive
+negative        90       19         6
+neutral         77      222        45
+positive        22       83       186
+
+worst class by f1: negative (precision 0.476, recall 0.783)
+
+[cell 14]  
+(no console output; this cell draws a figure)
 
 [cell 15]  five misclassified examples from the worst class
-[FINAL]
+25 of 115 true-negative test items were misclassified
+showing the five the model was most confident about, which are the most diagnostic
+
+true negative -> predicted neutral at 0.983
+  An expose on what is REALLY going on at Planned Parenthood. See for yourself Friday at 10 pm PST on FoxNews
+  diagnosis:
+true negative -> predicted neutral at 0.967
+  @user @user lol Moyes went from 1st to 7th and LvG went from 7th back to CL and they're the same level? Only Arsenal fans
+  diagnosis:
+true negative -> predicted positive at 0.966
+  Shit is about to get real tomorrow night at UMBC!
+  diagnosis:
+true negative -> predicted positive at 0.962
+  wow there\u2019s two @user just put the previews on iTunes already they\u2019ll all be leaked by Monday
+  diagnosis:
+true negative -> predicted neutral at 0.927
+  @user | Common knowledge! First, it is under development that aided the growth of Boko Haram. You may call it causality."
+  diagnosis:
+
+Fill in one line per example above after reading them. Leaving these blank loses marks.
 
 [cell 18]  PART A - batch ladder to the memory wall
-[FINAL]
+batch     8     163.4 samp/s    2.68 GB peak  ~  21.4 s/epoch
+batch    16     194.2 samp/s    3.10 GB peak  ~  18.0 s/epoch
+batch    32     215.0 samp/s    4.45 GB peak  ~  16.3 s/epoch
+batch    64     230.4 samp/s    7.03 GB peak  ~  15.2 s/epoch
+batch   128     242.3 samp/s   12.28 GB peak  ~  14.4 s/epoch
+batch   256     248.3 samp/s   22.66 GB peak  ~  14.1 s/epoch
+batch   512  out of memory, this is the wall
+
+largest batch that runs: 256
+throughput peaks at batch 256 (248.3 samples/s)
+throughput was still improving at the largest batch that fits, so on this card the memory wall arrives before the throughput plateau
 
 [cell 19]  PART A - throughput and memory against batch size
-[FINAL]
+cards with Part A data on disk: ['nvidia-a100-sxm4-40gb']
+one card only, so every per-card table below reports that card and the cross-card
+comparison is answered from the fitted memory model in the next cell
 
 [cell 20]  PART A - max batch ratio against VRAM ratio, from the fitted memory model
-[FINAL]
+                  gpu  vram_gb  max_batch  best_samples_per_s  knee_batch
+nvidia-a100-sxm4-40gb     42.4        256               248.3         256
+
+Only one card was available, so the ratio cannot be measured directly. What this card
+does give is the memory model behind the question, fitted to the ladder above.
+
+peak memory = 1.89 GB + 81.1 MB per sample, R2 0.9999
+the 1.89 GB intercept is weights, gradients and optimiser state plus the
+CUDA context, all paid before the first sample is loaded
+the wall is bracketed between 22.7 GB, measured at batch 256, and 42.4 GB
+taking the midpoint, about 32.5 GB of this card's 42 GB is reachable (77%), which the model turns into batch 377
+the ladder measured 256, and 512 did not fit, so the model and the measurement agree
+
+max batch predicted for other card sizes from this fit, not measured:
+    VRAM  modelled batch  batch ratio  VRAM ratio
+   15 GB             118        0.31x       0.35x
+   24 GB             203        0.54x       0.57x
+   80 GB             733        1.94x       1.89x
+
+Why the two ratios cannot be equal: batch size divides into VRAM minus that fixed
+1.89 GB, not into VRAM itself, so the max batch ratio between two cards is
+(V2 - F) / (V1 - F) rather than V2 / V1. With F positive that pushes the batch ratio
+further from 1 than the VRAM ratio in either direction: the bigger card gains more
+batch than its extra VRAM suggests and the smaller card loses more, and the gap widens
+as F takes a larger share of the smaller card. A doubling ladder then rounds the
+achievable maximum down to a power of two, so any measured ratio is a power of two too.
 
 [cell 23]  PART B - the arms, one field changed each
-[FINAL]
+bitsandbytes missing, installing for the 8-bit optimiser arm
+baseline             HW4.a settings
+mixed_precision      {'amp': True}
+grad_checkpointing   {'grad_ckpt': True}
+grad_accumulation    {'batch_size': 4, 'accum_steps': 64}
+optimiser_8bit       {'optim_8bit': True}
+best_combination     {'amp': True, 'optim_8bit': True, 'grad_ckpt': True}
 
 [cell 24]  PART B - each arm at the baseline batch, with real eval accuracy
-[FINAL]
+baseline               194.2 samp/s    3.10 GB    54.1 s  acc 0.6640  eff batch 16
+mixed_precision        320.8 samp/s    3.30 GB    32.7 s  acc 0.6893  eff batch 16
+grad_checkpointing     147.7 samp/s    3.10 GB    71.1 s  acc 0.6640  eff batch 16
+grad_accumulation      125.7 samp/s    3.10 GB    83.5 s  acc 0.6440  eff batch 256
+optimiser_8bit         166.4 samp/s    3.34 GB    63.1 s  acc 0.6800  eff batch 16
+best_combination       163.5 samp/s    2.04 GB    64.2 s  acc 0.6840  eff batch 16
 
 [cell 25]  PART B - the maximum batch each technique unlocks
-[FINAL]
+baseline             max batch   256    248.3 samp/s   22.66 GB
+mixed_precision      max batch   512   1668.8 samp/s   28.78 GB
+grad_checkpointing   max batch  2048    190.8 samp/s   28.95 GB
+grad_accumulation    max batch   256    249.6 samp/s   22.23 GB
+optimiser_8bit       max batch   256    244.9 samp/s   22.01 GB
+best_combination     max batch  2048   1319.9 samp/s   23.21 GB
 
 [cell 26]  PART B - Table HW4.5.1 and the ranking
-[FINAL]
+Table HW4.5.1 for NVIDIA A100-SXM4-40GB
+memory and throughput at batch 256, the largest every technique reached; accuracy from the HW4.a batch of 16
+         technique  max_batch  samples_per_s_at_ref  peak_mem_gb_at_ref  eval_accuracy  mem_saved_gb  throughput_delta_pct  gb_per_pct_throughput_lost
+          baseline        256                248.29              22.662         0.6640         0.000                   0.0                         NaN
+   mixed_precision        512               1565.17              15.381         0.6893         7.281                 530.4                         inf
+grad_checkpointing       2048                187.84               5.184         0.6640        17.478                 -24.3                      0.7193
+ grad_accumulation        256                249.61              22.228         0.6440         0.434                   0.5                         inf
+    optimiser_8bit        256                244.86              22.013         0.6800         0.649                  -1.4                      0.4636
+  best_combination       2048               1121.37               3.904         0.6840        18.758                 351.6                         inf
+
+the same arms at the HW4.a batch of 16, which is the accuracy run
+         technique  samples_per_s  peak_mem_gb  wall_clock_s  opt_steps  eval_accuracy  acc_delta
+          baseline         194.25        3.102          54.1        657         0.6640     0.0000
+   mixed_precision         320.84        3.300          32.7        657         0.6893     0.0253
+grad_checkpointing         147.69        3.102          71.1        657         0.6640     0.0000
+ grad_accumulation         125.69        3.099          83.5         39         0.6440    -0.0200
+    optimiser_8bit         166.42        3.335          63.1        657         0.6800     0.0160
+  best_combination         163.48        2.043          64.2        657         0.6840     0.0200
+
+ranked by memory saved per unit of throughput lost, best first
+  best_combination     saves  18.758 GB, throughput +351.6%, free (no throughput cost)
+  mixed_precision      saves   7.281 GB, throughput +530.4%, free (no throughput cost)
+  grad_accumulation    saves   0.434 GB, throughput +0.5%, free (no throughput cost)
+  grad_checkpointing   saves  17.478 GB, throughput -24.3%, 0.7193 GB per 1% lost
+  optimiser_8bit       saves   0.649 GB, throughput -1.4%, 0.4636 GB per 1% lost
+
+Gradient checkpointing trades compute for memory as expected: -24.3% throughput for 17.478 GB saved (77.1% of baseline peak).
+
+Gradient accumulation reached effective batch 256 from a physical batch of 4.
+For the same 657 optimiser steps the baseline needs 54.1 s and accumulation needs 1338.1 s (24.7x), because each of its steps consumes 16x the samples.
+Accuracy 0.6440 against the baseline's 0.6640 (-0.0200).
+At that same effective batch the baseline needs a physical batch of 256 and peaks at 22.662 GB, against this arm's 3.099 GB from a physical batch of 4: 19.563 GB saved, paid for in wall clock.
 
 [cell 29]  PART C - save the tokenized split for the distributed script
-[FINAL]
+wrote /content/artifacts/tokenized.pt (10 MB)
 
 [cell 30]  PART C - write the DDP script
-[FINAL]
+wrote ddp_train.py
+on the lab pairing run:  torchrun --standalone --nproc_per_node=2 ddp_train.py \
+    --data artifacts/tokenized.pt --out measurements/ddp_world2.json --steps 40
 
-[cell 31]  PART C - launch DDP, communication overhead, interconnect path
-[FINAL]
+[cell 31]  PART C - launch DDP, communication overhead
+this kernel is still holding 0.50 GB after releasing its cache
+
+--- world size 1 ---
+global throughput 197.2 samp/s, comm 2.35 ms/step (2.9% of step)
+
+One GPU in this runtime, so the script was validated at world size 1 only.
+Scaling efficiency, interconnect bandwidth and communication share are not applicable
+until this is launched on the pairing the instructor assigns.
+
+[cell 32]  PART C - the interconnect path
+[4mGPU0	CPU Affinity	NUMA Affinity	GPU NUMA ID[0m
+GPU0	 X 	0-11	0		N/A
+
+Legend:
+
+  X    = Self
+  SYS  = Connection traversing PCIe as well as the SMP interconnect between NUMA nodes (e.g., QPI/UPI)
+  NODE = Connection traversing PCIe as well as the interconnect between PCIe Host Bridges within a NUMA node
+  PHB  = Connection traversing PCIe as well as a PCIe Host Bridge (typically the CPU)
+  PXB  = Connection traversing multiple PCIe bridges (without traversing the PCIe Host Bridge)
+  PIX  = Connection traversing at most a single PCIe bridge
+  NV#  = Connection traversing a bonded set of # NVLinks
+
+interconnect codes present in this run:
+   NV = NVLink
+   PIX = PCIe, same switch
+   PXB = PCIe, multiple switches
+   PHB = PCIe host bridge
+   NODE = PCIe within one NUMA node
+   SYS = PCIe across NUMA nodes or sockets
+   X = self
+
+node layout: single node, 1 visible GPU(s). Multi-node would show in the torchrun
+rendezvous endpoint rather than here; --standalone means single node by definition.
 
 [cell 35]  PART D - write the serving benchmark script
-[FINAL]
+wrote serve_bench.py
 
-[cell 36]  PART D - HF pipeline baseline
-[FINAL]
+[cell 36]  PART D - Hugging Face pipeline baseline
+HF pipeline, batch 1       63.8 tok/s  p50    972.4 ms  p95   1449.8 ms
+wrote /content/measurements/nvidia-a100-sxm4-40gb/serve_hf.json
 
 [cell 37]  PART D - vLLM at batch 1, 8, 32 and the KV cache measurement
-[FINAL]
+this kernel is still holding 0.50 GB; vLLM asks for 85% of the card
+  [vllm] GPU KV cache size: 166,784 tokens, Maximum concurrency for 2,048 tokens per request: 81.44x
+vLLM, batch 1              55.7 tok/s  p50   1141.3 ms  p95   1231.8 ms
+vLLM, batch 8             414.1 tok/s  p50   1238.8 ms  p95   1250.1 ms
+vLLM, batch 32           1615.3 tok/s  p50   1267.8 ms  p95   1267.8 ms
+KV cache measurement
+{
+  "max_model_len": 2048,
+  "gpu_memory_utilization": 0.85,
+  "layers": 24,
+  "kv_heads": 32,
+  "head_dim": 64,
+  "bytes_per_token_analytic": 196608,
+  "cache_config_path": "llm_engine.vllm_config.cache_config",
+  "num_gpu_blocks": 10424,
+  "block_size": 16,
+  "total_cache_tokens": 166784,
+  "gb_at_batch_8_by_context": {
+    "128": 0.201,
+    "256": 0.403,
+    "512": 0.805,
+    "1024": 1.611,
+    "2048": 3.221
+  },
+  "probe_batch8": {
+    "128": {
+      "ok": true,
+      "seconds": 0.18,
+      "prompt_tokens": 128
+    },
+    "256": {
+      "ok": true,
+      "seconds": 0.177,
+      "prompt_tokens": 256
+    },
+    "512": {
+      "ok": true,
+      "seconds": 0.18,
+      "prompt_tokens": 512
+    },
+    "1024": {
+      "ok": true,
+      "seconds": 0.186,
+      "prompt_tokens": 1024
+    },
+    "2048": {
+      "ok": false,
+      "reason": "longer than the model's context window"
+    }
+  }
+}
+wrote /content/measurements/nvidia-a100-sxm4-40gb/serve_vllm.json
+
+
+KV cache: 166,784 tokens reserved, 32.79 GB, at 192.0 KB per token (24 layers x 32 kv heads x 64 head dim, two tensors, fp16)
+source of the token count: llm_engine.vllm_config.cache_config
+longest context servable at batch 8: 2,048 tokens. the cache alone would allow 20,848, so on this card the model's 2,048-token context window binds first, not KV cache memory
+at the full 2,048-token context the cache holds 81 requests at once
+
+KV cache footprint against context length, batch 8
+  context   128 tokens    0.20 GB
+  context   256 tokens    0.40 GB
+  context   512 tokens    0.81 GB
+  context  1024 tokens    1.61 GB
+  context  2048 tokens    3.22 GB
 
 [cell 38]  PART D - Table HW4.1
-[FINAL]
+Table HW4.1 - serving comparison
+                  gpu        configuration  tokens_per_s  p50_latency_ms  p95_latency_ms
+nvidia-a100-sxm4-40gb HF pipeline, batch 1          63.8           972.4          1449.8
+nvidia-a100-sxm4-40gb        vLLM, batch 1          55.7          1141.3          1231.8
+nvidia-a100-sxm4-40gb        vLLM, batch 8         414.1          1238.8          1250.1
+nvidia-a100-sxm4-40gb       vLLM, batch 32        1615.3          1267.8          1267.8
+
+baseline: HF pipeline, batch 1 at 972.4 ms p50, 63.8 tok/s
+first config with worse per-request latency but higher total throughput: vLLM, batch 8 (1238.8 ms p50, 414.1 tok/s)
+
+serving measured on ['nvidia-a100-sxm4-40gb']; the two-card serving comparison needs a second card
 
 [cell 41]  PART E - GPU-hours for one full fine-tune
-[FINAL]
+GPU-hour calculation, from measured throughput
+  rows in the working subset        5000
+  training split at 70%             3500 rows per epoch
+  epochs for a full fine-tune       3
+  total samples processed           10500
+  baseline               194.2 samp/s ->      54 s = 0.015 GPU-hours
+  mixed_precision        320.8 samp/s ->      33 s = 0.009 GPU-hours
+  grad_checkpointing     147.7 samp/s ->      71 s = 0.020 GPU-hours
+  grad_accumulation      125.7 samp/s ->      84 s = 0.023 GPU-hours
+  optimiser_8bit         166.4 samp/s ->      63 s = 0.018 GPU-hours
+  best_combination       163.5 samp/s ->      64 s = 0.018 GPU-hours
+
+fastest arm measured: mixed_precision at 320.8 samples/s
+one full fine-tune = 10500 samples / 320.8 samples/s = 33 s = 0.009 GPU-hours
+Evaluation passes and model load are not in that figure; they add a few percent.
 
 [cell 42]  PART E - the configuration I would use
-[FINAL]
+recommended for a full fine-tune on NVIDIA A100-SXM4-40GB: mixed_precision
+  at the HW4.a batch of 16: 320.8 samples/s (+65.2%), peak 3.30 GB (saves -0.20 GB)
+  at the shared batch of 256: 1565.2 samples/s (+530.4%), peak 15.38 GB (saves +7.28 GB)
+  eval accuracy   0.6893 (+0.0253)
+  max batch       512
+  one full fine-tune 0.009 GPU-hours
+
+The filter is accuracy first: anything costing more than one point of accuracy is
+excluded regardless of speed, then the fastest survivor wins. State in the write-up
+whether the memory headroom is worth anything on this card, which depends on whether
+the batch you want already fits.
 
 [cell 43]  PART E - results.json and the METRICS fragment
-[FINAL]
+## HW4.5 summary - NVIDIA A100-SXM4-40GB
+
+GPU UUID `GPU-47106310-29d6-a17f-9da2-7bef2e0d06c6`, driver 580.82.07, compute capability 8.0, 40960 MiB VRAM as reported by the driver (42.4 GB visible to torch).
+Run with profile `colab_a100`, smoke mode False, rows [15, 5014].
+
+| quantity | value |
+|---|---|
+| HW4.a peak memory | 2.661 GB |
+| HW4.a wall clock | 55.5 s |
+| HW4.a throughput | 189.1 samples/s |
+| HW4.a test accuracy | 0.6640 |
+| largest batch that runs | 256 |
+| best throughput config | mixed_precision |
+| best throughput at batch 16 | 320.8 samples/s |
+| peak memory at that config and batch | 3.300 GB |
+| GPU-hours, one full fine-tune | 0.009 |
+
+This is the HW4.5 summary. It is not an HW5 baseline.
+
+
+wrote /content/measurements/nvidia-a100-sxm4-40gb/results.json and /content/measurements/nvidia-a100-sxm4-40gb/METRICS_fragment.md
+figures in /content/figures
+
+Files to carry into the repo for this card:
+   measurements/nvidia-a100-sxm4-40gb/METRICS_fragment.md
+   measurements/nvidia-a100-sxm4-40gb/ddp_world1.json
+   measurements/nvidia-a100-sxm4-40gb/partA_batch_scaling.csv
+   measurements/nvidia-a100-sxm4-40gb/partB_fixed_batch.csv
+   measurements/nvidia-a100-sxm4-40gb/partB_max_batch.csv
+   measurements/nvidia-a100-sxm4-40gb/partB_table_hw451.csv
+   measurements/nvidia-a100-sxm4-40gb/partB_technique_ladder.csv
+   measurements/nvidia-a100-sxm4-40gb/results.json
+   measurements/nvidia-a100-sxm4-40gb/serve_hf.json
+   measurements/nvidia-a100-sxm4-40gb/serve_vllm.json
+
 
 ==========================================================================
 
-No cell raised an exception. The notebook ran top to bottom in one session with
-execution counts 1 to 30 in order, and is committed with its outputs intact.
+No cell raised an exception. The notebook is committed with its outputs intact.
 
-Figures written to figures/ and also embedded inline in the committed notebook:
-[FINAL]
+Three figures were written to figures/ and are also embedded inline in the notebook:
+  fig1_training_curves.png     per-epoch train loss, val loss and val accuracy
+  fig2_confusion_matrix.png    counts and row-normalised
+  fig3_batch_scaling.png       throughput and peak memory against batch size
+
+Measurements written to measurements/nvidia-a100-sxm4-40gb/:
+  results.json                 everything below, machine readable
+  METRICS_fragment.md          the HW4.5 summary block
+  partA_batch_scaling.csv      the batch ladder to the memory wall
+  partB_fixed_batch.csv        each technique at the baseline batch
+  partB_max_batch.csv          the maximum batch each technique unlocks
+  partB_technique_ladder.csv   every rung of every technique, which is the
+                               authority on peak memory (see METRICS.md)
+  partB_table_hw451.csv        Table HW4.5.1
+  ddp_world1.json              the DDP run and its communication measurement
+  serve_hf.json                the Hugging Face pipeline baseline
+  serve_vllm.json              vLLM at batch 1, 8, 32 and the KV cache measurement
+and at measurements/ level, assembled across cards:
+  partA_summary_all_cards.csv
+  table_hw41_serving.csv
 
 RESERVATION RECORD
 ------------------
-Platform              Google Colab
-Accelerator           A100 40 GB (one card, the only type available to me)
-Session               [FINAL date and time, with timezone]
-Reason for one card   [FINAL]
+Platform              Google Colab, paid compute units
+Accelerator           NVIDIA A100-SXM4-40GB, one card
+Why one card          A100 40 GB was the only accelerator type I had access to for
+                      this assignment. No multi-GPU runtime was available, so Part C
+                      ran at world size 1 and the cross-card requirements in Parts A
+                      and D are answered from one card, as documented in METRICS.md.
+Session date          28 October 2026, afternoon and evening UTC
+                      (the committed run's own timestamp is 21:11 UTC)
+Node layout           single node, 1 visible GPU, 12 vCPU, NUMA node 0
 
 GPU-HOUR RECORD
 ---------------
-Colab bills connected wall-clock time rather than GPU utilisation, so the figures below
-are connected time, and they are larger than the GPU-hours in METRICS.md, which count
-only the samples pushed through the model.
+Colab bills connected wall-clock time rather than GPU utilisation, so the booked
+figure below is much larger than the GPU-hours in METRICS.md, which count only the
+time samples spent passing through the model.
 
-Run                                        connected time    compute units
-[FINAL]
+Booked (connected) time on the A100       4 to 5 hours
+A100 40 GB rate                           about 5.4 compute units per hour
+Compute units consumed                    roughly 21 to 27 units
+Unit price                                $0.10
+Cost                                      roughly $2.15 to $2.70
 
-Total for this assignment                  [FINAL]           [FINAL]
+That booked time covers more than the committed run. It includes one smoke pass to
+prove the notebook executed end to end, three full passes that were discarded after
+finding measurement bugs (the evaluation pass masking the gradient checkpointing
+memory saving, the DDP launch failing because the kernel still held 37.8 GB, and two
+separate faults in the vLLM section), and the final run recorded here. Idle connected
+time while reading output and editing cells is billed too, and is part of the figure.
 
-A100 40 GB bills at about 5.4 compute units per hour and a unit is $0.10, so the
-dollar figure is roughly [FINAL].
-
-One full fine-tune at the recommended configuration is [FINAL] GPU-hours, calculated in
-cell 41 from measured throughput rather than from connected time.
+One full fine-tune at the recommended configuration is 0.009 GPU-hours, calculated in
+the GPU-hour cell from measured throughput rather than from booked time. The gap
+between 0.009 and roughly 23 is almost entirely iteration and idle connection, which
+is the honest lesson in the number: on a 5,000-row subset the training is nearly free
+and the measuring is what costs.

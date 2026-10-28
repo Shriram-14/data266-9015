@@ -125,11 +125,23 @@ number. The instrument was measuring the one part of the run that no technique t
 
 The reference batch. At batch 16 the peak is 3.10 GB, and the memory fit in Part A says 1.89 GB of
 that is weights, gradients, Adam state and the CUDA context, paid before the first sample arrives.
-That leaves about 1.2 GB of activations in the entire measurement. Techniques that compress
-activations have almost nothing to compress, and their own overhead — AMP keeping an fp32 master
-copy, bitsandbytes allocating its quantisation state — is larger than what they save. Hence the
-negative numbers, which were not a bug at all: at batch 16 those two techniques really do cost
-memory. The table was asking the question at the one batch size where the answer is uninformative.
+That leaves only about 1.2 GB of activations in the entire measurement, so techniques that compress
+activations have almost nothing to compress and the table was asking its question at the one batch
+size where the answer carries least information. Reporting it at the largest batch every technique
+reached fixes that.
+
+I first wrote that the negative numbers were therefore not a bug — that AMP and bitsandbytes were
+simply costing more in their own overhead than they saved at that batch. The data does not support
+that, and I am recording it because it was my explanation rather than the assistant's. The
+technique ladder measures the same configurations at the same batch 16 and finds mixed precision
+*saving* 0.243 GB and checkpointing *saving* 0.440 GB, where the fixed-batch column has mixed
+precision costing 0.198 GB and checkpointing saving nothing. So the batch-16 column carries a
+second defect of its own, which I can quantify exactly but not explain: measured against the ladder,
+the fixed-batch run reports one extra fp32 copy of the parameters (0.438 GB) for mixed precision,
+for checkpointing and for the combination, exactly two for the 8-bit optimiser, and none at all for
+the baseline. Landing on 1.00, 1.00, 2.00 and 1.00 times 0.438 GB is not noise. It is written up as
+an open issue in `METRICS.md`, and every claim in the Part B discussion is quoted from the ladder,
+which agrees with the fixed-batch run precisely where nothing is being reduced.
 
 ## 4. What did you change, and why does your version work?
 
@@ -153,34 +165,36 @@ The fixed table:
 Table HW4.5.1 for NVIDIA A100-SXM4-40GB
 memory and throughput at batch 256, the largest every technique reached; accuracy from the HW4.a batch of 16
          technique  max_batch  samples_per_s_at_ref  peak_mem_gb_at_ref  eval_accuracy  mem_saved_gb  throughput_delta_pct  gb_per_pct_throughput_lost
-          baseline        256                248.58              22.662         0.6640         0.000                   0.0                         NaN
-   mixed_precision        512               1567.67              15.381         0.6893         7.281                 530.7                         inf
-grad_checkpointing       2048                188.07               5.184         0.6640        17.478                 -24.3                      0.7193
- grad_accumulation        256                249.90              22.228         0.6440         0.434                   0.5                         inf
-    optimiser_8bit        256                245.26              22.013         0.6800         0.649                  -1.3                      0.4992
-  best_combination       2048               1122.37               3.902         0.6840        18.760                 351.5                         inf
+          baseline        256                248.29              22.662         0.6640         0.000                   0.0                         NaN
+   mixed_precision        512               1565.17              15.381         0.6893         7.281                 530.4                         inf
+grad_checkpointing       2048                187.84               5.184         0.6640        17.478                 -24.3                      0.7193
+ grad_accumulation        256                249.61              22.228         0.6440         0.434                   0.5                         inf
+    optimiser_8bit        256                244.86              22.013         0.6800         0.649                  -1.4                      0.4636
+  best_combination       2048               1121.37               3.904         0.6840        18.758                 351.6                         inf
 ```
 
 Gradient checkpointing now reads 5.184 GB against the baseline's 22.662 GB: 17.478 GB saved, 77.1%
 of the peak, for 24.3% of the throughput.
 
 **Why I trust this version, rather than just preferring its numbers.** It agrees with a measurement
-it does not share any code with. Subtract the 1.89 GB fixed cost from the checkpointing row and
-divide by 256, and the arm is spending 12.9 MB of activations per sample against the baseline's
-81.1 MB. The batch ladder, which is a separate sweep that only knows whether a step OOMs, puts
-checkpointing's maximum at batch 2048 and 28.95 GB, which works out to 13.2 MB per sample. Two
-instruments that share nothing but the model arrive at 12.9 and 13.2. The broken table implied
-81 MB per sample, which the ladder flatly contradicts, because at 81 MB per sample batch 2048 would
-need 168 GB.
+it shares no code with. The ladder is a separate sweep that only knows whether a step fits, and
+reading the marginal cost per sample off its rungs gives 81.5 MB for the baseline between batch 16
+and 256, and 13.3 MB for checkpointing between batch 1024 and 2048 — a factor of 6.1. The fixed
+table at batch 256 says 22.662 GB against 5.184 GB; taking off the ~1.9 GB intercept leaves 20.8
+against 3.3 GB of activations, a factor of 6.3. Two instruments, one ratio. The broken table, by
+reporting zero saving, implied checkpointing was still spending the baseline's 81.5 MB per sample,
+which at batch 2048 would need 168.8 GB. The ladder ran batch 2048 in 28.955 GB.
 
 **What this cost me, and the honest limit.** The finding is narrower than the headline. Checkpointing
-saves 77% of the peak at batch 256 and nothing at all at batch 16 — the batch-16 row is still
-3.102 GB, identical to the baseline, and that number is now correct rather than an artifact. So the
-answer to Part B's question about what not to bother with on a 32 GB card is not a property of the
-technique, it is a property of where you are sitting on the memory curve. Below roughly 1.89 GB of
-activations the fixed cost dominates and every one of these techniques is noise or worse. I had to
-write the recommendation around that conditional instead of ranking the four techniques outright,
-which is a weaker claim than the table seemed to offer and the only one the data supports.
+saves 77.1% of the peak at batch 256 and 14.2% at batch 16, which is 0.72 GB per percent of
+throughput lost at the top of the ladder against 0.02 GB per percent at the bottom — same technique,
+same 24% price, forty times the value, decided entirely by batch size. Below batch 32 the 8-bit
+optimiser is the better memory technique *and* the cheaper one, because what it compresses is Adam
+state rather than activations and that cost does not shrink with the batch. So the answer to Part
+B's question about what not to bother with on a 32 GB card is not a property of any technique, it is
+a property of where you sit on the memory curve, and I had to write the recommendation as that
+conditional rather than as a ranking. It is a weaker claim than the table seemed to offer and the
+only one the data supports.
 
 The second lesson is about the generated prose, not the generated code. "Trades compute for memory
 as expected: -23.6% throughput for 0.000 GB saved" is a sentence that contradicts itself inside

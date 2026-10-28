@@ -1,0 +1,7 @@
+technique,batch_size,accum_steps,effective_batch,opt_steps,samples_per_s,peak_mem_gb,wall_clock_s,eval_accuracy,final_train_loss
+baseline,16,1,16,657,194.25,3.102,54.1,0.664,0.2668
+mixed_precision,16,1,16,657,320.84,3.3,32.7,0.6893,0.3066
+grad_checkpointing,16,1,16,657,147.69,3.102,71.1,0.664,0.2668
+grad_accumulation,4,64,256,39,125.69,3.099,83.5,0.644,0.791
+optimiser_8bit,16,1,16,657,166.42,3.335,63.1,0.68,0.2659
+best_combination,16,1,16,657,163.48,2.043,64.2,0.684,0.2996

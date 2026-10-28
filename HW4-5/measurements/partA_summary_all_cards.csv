@@ -1,0 +1,2 @@
+gpu,vram_gb,max_batch,best_samples_per_s,knee_batch
+nvidia-a100-sxm4-40gb,42.4,256,248.3,256

@@ -1,0 +1,7 @@
+technique,max_batch,samples_per_s_at_max,peak_mem_gb_at_max
+baseline,256,248.29,22.662
+mixed_precision,512,1668.85,28.782
+grad_checkpointing,2048,190.84,28.955
+grad_accumulation,256,249.61,22.228
+optimiser_8bit,256,244.86,22.013
+best_combination,2048,1319.88,23.213
