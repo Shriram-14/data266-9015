@@ -128,7 +128,20 @@ uncontrolled variable in the Part B accuracy column. AMP uses bf16 where the car
 fp16 with a `GradScaler` where it does not, which on an A100 means bf16 and on a T4 (sm75) fp16 —
 that difference has to be disclosed when comparing the two cards' mixed-precision rows.
 
-Two choices worth flagging because they affect how the numbers read:
+**Peak memory is the training peak, not the run peak.** Evaluation runs in fp32, uncheckpointed,
+and at its own batch size for every arm. If it were allowed into the maximum it would set the same
+floor for all of them and hide the differences Table HW4.5.1 exists to show — on the first run it
+did exactly that, reporting gradient checkpointing as saving 0.000 GB while the ladder showed it
+reaching an 8x larger batch. Training and evaluation peaks are now measured separately.
+
+**Table HW4.5.1 reports memory and throughput at a shared batch size.** The arms all train at the
+HW4.a batch of 16 for the accuracy column, which is where that comparison has to happen. But at
+batch 16 the activations are a small part of the peak, so that is not where the techniques differ.
+The technique ladder already visits every arm at every rung, so the memory and throughput columns
+are taken at the largest batch every technique reached, and the batch-16 figures are printed
+underneath as the accuracy run.
+
+Two more choices worth flagging because they affect how the numbers read:
 
 **TF32 is pinned off.** An Ampere card will quietly run fp32 matmuls on tensor cores in TF32, which
 would make the baseline already half mixed-precision and hide most of what the AMP arm is meant to
