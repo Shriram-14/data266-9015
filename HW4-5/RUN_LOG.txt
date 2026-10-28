@@ -1,0 +1,126 @@
+RUN LOG - DATA 266 Homework 4.5
+Shriram Dundigalla, SJSU ID 019099015
+
+Console output of the committed run of gpu_assignment_2.ipynb, executed top to bottom
+in one session on Google Colab with a single A100 40 GB.
+
+profile colab_a100, SMOKE = False, RUN_VLLM = True
+[FINAL] gpu, [FINAL] driver, torch [FINAL]
+[FINAL] total wall clock
+
+Reservation record and GPU-hour record are at the end of this file.
+
+==========================================================================
+
+[cell 1]   environment check
+[FINAL]
+
+[cell 2]   config
+[FINAL]
+
+[cell 3]   card identity, the UUID capture
+[FINAL]
+
+[cell 5]   data, exact row range
+[FINAL]
+
+[cell 6]   tokenize and split
+[FINAL]
+
+[cell 8]   the single training path used by every arm
+[FINAL]
+
+[cell 10]  HW4.a baseline fine-tune, per-epoch losses
+[FINAL]
+
+[cell 12]  save, reload from disk, inference on my own text
+[FINAL]
+
+[cell 13]  test confusion matrix and per-class precision and recall
+[FINAL]
+
+[cell 15]  five misclassified examples from the worst class
+[FINAL]
+
+[cell 18]  PART A - batch ladder to the memory wall
+[FINAL]
+
+[cell 19]  PART A - throughput and memory against batch size
+[FINAL]
+
+[cell 20]  PART A - max batch ratio against VRAM ratio, from the fitted memory model
+[FINAL]
+
+[cell 23]  PART B - the arms, one field changed each
+[FINAL]
+
+[cell 24]  PART B - each arm at the baseline batch, with real eval accuracy
+[FINAL]
+
+[cell 25]  PART B - the maximum batch each technique unlocks
+[FINAL]
+
+[cell 26]  PART B - Table HW4.5.1 and the ranking
+[FINAL]
+
+[cell 29]  PART C - save the tokenized split for the distributed script
+[FINAL]
+
+[cell 30]  PART C - write the DDP script
+[FINAL]
+
+[cell 31]  PART C - launch DDP, communication overhead, interconnect path
+[FINAL]
+
+[cell 35]  PART D - write the serving benchmark script
+[FINAL]
+
+[cell 36]  PART D - HF pipeline baseline
+[FINAL]
+
+[cell 37]  PART D - vLLM at batch 1, 8, 32 and the KV cache measurement
+[FINAL]
+
+[cell 38]  PART D - Table HW4.1
+[FINAL]
+
+[cell 41]  PART E - GPU-hours for one full fine-tune
+[FINAL]
+
+[cell 42]  PART E - the configuration I would use
+[FINAL]
+
+[cell 43]  PART E - results.json and the METRICS fragment
+[FINAL]
+
+==========================================================================
+
+No cell raised an exception. The notebook ran top to bottom in one session with
+execution counts 1 to 30 in order, and is committed with its outputs intact.
+
+Figures written to figures/ and also embedded inline in the committed notebook:
+[FINAL]
+
+RESERVATION RECORD
+------------------
+Platform              Google Colab
+Accelerator           A100 40 GB (one card, the only type available to me)
+Session               [FINAL date and time, with timezone]
+Reason for one card   [FINAL]
+
+GPU-HOUR RECORD
+---------------
+Colab bills connected wall-clock time rather than GPU utilisation, so the figures below
+are connected time, and they are larger than the GPU-hours in METRICS.md, which count
+only the samples pushed through the model.
+
+Run                                        connected time    compute units
+[FINAL]
+
+Total for this assignment                  [FINAL]           [FINAL]
+
+A100 40 GB bills at about 5.4 compute units per hour and a unit is $0.10, so the
+dollar figure is roughly [FINAL].
+
+One full fine-tune at the recommended configuration is [FINAL] GPU-hours, calculated in
+cell 41 from measured throughput rather than from connected time.
