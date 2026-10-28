@@ -50,3 +50,9 @@ Demo_8_Diffusion.ipynb
 
 # MNIST is 50 MB on disk once unpacked, downloaded by the notebook on first run.
 HW8/data/
+
+# HW4.5 run leftovers: the saved checkpoint is 430 MB, the two scripts are written by the notebook.
+HW4-5/artifacts/bert_finetuned/
+HW4-5/artifacts/tokenized.pt
+HW4-5/ddp_train.py
+HW4-5/serve_bench.py
