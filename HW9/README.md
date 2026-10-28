@@ -1,0 +1,139 @@
+# DATA 266 — Homework 9
+
+Latent diffusion on FashionMNIST. A pretrained Stable Diffusion VAE compresses the images, a
+U-Net learns to predict the noise in that latent space, and classifier-free guidance steers
+sampling toward a requested garment class.
+
+Shriram Dundigalla · SJSU ID 019099015
+
+Personal parameters (section 0.1): SID4 = 9015, SEED = 9015, SLICE = 15, HP_ID = 3, CLS_A = 5,
+CLS_B = 7. SEED drives every random source. The brief says the second hyperparameter
+configuration may be skipped because the VAE and the diffusion model already count as two
+trained models, so HP_ID has nothing to select. SLICE has nothing to attach to either, since
+the task asks for the FashionMNIST training set rather than a window of it. CLS_A and CLS_B are
+sandal and sneaker, the two classes most easily confused with each other, so they pick which
+classes the reconstruction and forward-diffusion figures show.
+
+## Files
+
+| file | what it is |
+|---|---|
+| `hw9_latent_diffusion.ipynb` | the submission, to be committed with all outputs intact |
+| `README.md` | this file |
+
+After the run, `results.json`, `METRICS_fragment.md` and `figure_1.png` to `figure_7.png`
+(`figure_8.png` if the diagnostic arm is used) land in the working directory and get committed
+alongside `METRICS.md`, `RUN_LOG.txt` and `AI_USE.md`.
+
+## What the brief specifies, and where it has to be interpreted
+
+Everything numeric comes straight from the assignment: scaling factor 0.18215, T = 1000, linear
+beta on [1e-4, 0.02], noisy latents visualised at t in {0, 200, 500, 800, 1000}, base channels 64
+with multipliers (1, 2, 4), sinusoidal time embedding plus MLP, residual blocks with GroupNorm
+and SiLU, self-attention at 16x16 and at the bottleneck, 10 class embeddings plus a null label,
+label dropout 0.1, 50 epochs at LR 2e-5, guidance w = 3, and a 64-image conditional grid with
+labels 0-9 repeated.
+
+Three places needed a decision rather than a transcription.
+
+**The image resolution is forced, not chosen.** `sd-vae-ft-mse` compresses 8x in each spatial
+direction, so the latent resolution follows from the input resolution. The brief asks for
+self-attention at 16x16, and 16 x 8 = 128, so FashionMNIST is upscaled from 28x28 to 128x128 and
+its single grey channel replicated to three. That the specified multipliers (1, 2, 4) then land
+on levels of 16, 8 and 4 — putting attention at the top level and the bottleneck at 4x4 — is the
+second sign that 128x128 is the intended configuration. No other resolution reaches the
+architecture the brief describes.
+
+**"Input: 1-channel image" cannot be literal.** A denoiser operating on these latents has to
+accept the 4 latent channels. A 1-channel 28x28 input would be pixel diffusion, not latent
+diffusion, which is the entire subject of the assignment. That bullet is read as naming the
+dataset, and the U-Net's input channel count is set to the latent channel count.
+
+**The headline and the bullets ask for different conditioning.** The headline says
+"cross-attention conditioning"; the detailed bullets say label embeddings combined with the time
+embedding, which is additive conditioning. Both are implemented: the label and time embeddings
+are summed and injected into every residual block, as the bullets specify, and the bottleneck
+additionally carries a cross-attention block whose keys and values come from the label
+embedding. That block projects the embedding into four tokens rather than one, because with a
+single context token the softmax is over one key, the attention weight is identically 1, and the
+block degenerates into a learned bias.
+
+## How to run it on a Colab T4
+
+Runtime → Change runtime type → T4 GPU, then Run all. The notebook installs `diffusers` if the
+runtime lacks it and downloads FashionMNIST and the VAE on first use.
+
+Run it twice. `SMOKE = True` in the config cell is the default and gives a cheap proof-of-run on
+2,048 images for 2 epochs in a few minutes, which is there to catch an environment problem
+before any money is spent. Once that passes, set `SMOKE = False` and run all again for the
+graded pass.
+
+Expected cost of the graded pass on a T4, which is 16 GB and sm75 so every mixed-precision path
+is float16 with a gradient scaler rather than bfloat16:
+
+| stage | roughly |
+|---|---|
+| encoding 60,000 images at 128x128 through the VAE | 8-15 min, once |
+| 50 epochs of U-Net training on the cached latents | 45-90 min |
+| sampling 64 images over 1000 reverse steps | 1-3 min |
+| total | about 1.5-2 hours, call it 3 compute units |
+
+The reason that is affordable at all is that the VAE is the expensive component and it only runs
+once. Encoding writes posterior means and standard deviations to disk — about 250 MB in float16
+for the full training set — and the 50 training epochs read from that cache and never touch the
+VAE again. Running the VAE inside the training loop instead would multiply the encoding cost by
+fifty.
+
+Three things protect a long run. The latent cache is keyed by resolution and smoke flag, so
+re-running after a disconnect reuses it instead of re-encoding. Training checkpoints every 5
+epochs and resumes from the checkpoint automatically, so a dropped session costs at most 5
+epochs. And the VAE encoder halves its working chunk and retries on an out-of-memory error
+rather than dying partway through a ten-minute pass.
+
+If encoding turns out slower than expected, `N_TRAIN` in the config cell caps the number of
+images; everything downstream adapts.
+
+## A note on the prescribed learning rate
+
+This is worth stating before the run rather than explaining after it. The reference DDPM trains
+for roughly 800,000 steps at 2e-4. Fifty epochs at batch 128 on 60,000 images is about 23,000
+steps at 2e-5 — roughly a fiftieth of the steps at a tenth of the rate. I expect the samples to
+underfit, and the measurements are arranged to show whether that happens and by how much: the
+final loss is reported against the 1.0 that a model predicting zero noise would score, and the
+last five epochs are compared against the five before them to show whether the curve was still
+moving when the run ended.
+
+The brief permits skipping a second hyperparameter configuration, so the notebook does not train
+one by default. But "the learning rate was too low for this step budget" is a claim, and the only
+way to turn it into evidence is to change exactly that one number and nothing else. `RUN_CONTROL`
+in the config cell does that, at the cost of a second training run. The sensible order is to run
+the prescribed configuration first and decide from its loss curve and samples whether the extra
+run is worth buying.
+
+## Verification before the first Colab run
+
+Every code cell was syntax-checked, and the parts I wrote rather than downloaded — the schedule,
+the U-Net, the training step, the guidance sampler and the reporting — were executed end to end
+on this Mac against synthetic latents with a stubbed VAE, since `diffusers` is not installed
+locally. That pass caught four things worth fixing:
+
+- `numpy` and `matplotlib` were imported inside a figure cell, so later cells silently depended
+  on a plotting cell having run. Both now live in the imports cell.
+- The cached latents were being fed through a `DataLoader` with two worker processes, which for
+  tensors already resident in memory only adds inter-process copies. The latents now live on the
+  GPU and are indexed there, which removes the host transfer from all 23,000 steps.
+- The check that the null label changes the network's output compared two zero tensors and proved
+  nothing, because `conv_out` is zero-initialised by design. It now taps the last hidden state
+  through a forward hook, where swapping the label moves the activations by 0.37 mean absolute
+  and nudging the timestep by one moves them by 0.016.
+- The VAE decoder expands back to 128x128, so decoding a batch of 64 at once is a plausible
+  out-of-memory on a 16 GB card. Decoding is now chunked.
+
+Two sanity checks came out of that pass and are worth recording because they confirm the
+schedule and the initialisation independently. The signal-to-noise ratio crosses 1 at t = 259,
+which is exactly where alpha-bar crosses 0.5, as it must since SNR = alpha-bar / (1 - alpha-bar).
+And the untrained network's loss sits at 0.992, within one percent of the 1.0 that a
+zero-initialised output layer must produce when the target is unit-variance noise.
+
+The U-Net comes to 14.28M parameters with levels at 16, 8 and 4, self-attention at 16 and at the
+4x4 bottleneck, and 11 label embedding rows.
