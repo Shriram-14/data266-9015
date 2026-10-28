@@ -81,6 +81,23 @@ compute capability 7.5, driver 580.82.07, torch 2.11.0+cu130, diffusers 0.42.0):
 Peak memory never exceeded 2.4 GB of the 15.4 GB available, so the T4 is not the binding
 constraint here; wall-clock is.
 
+**Why a faster card would not help much.** Counting the U-Net's operations gives 386.6 GFLOP per
+forward-and-backward pass at batch 128, which is 3.02 GFLOP per sample. At the measured 4
+optimiser steps per second that is 1.55 TFLOP/s, or **2.4% of the T4's roughly 65 TFLOP/s
+float16 peak**. The run is therefore nowhere near compute-bound: it is limited by kernel launch
+overhead and memory latency, because a 14M-parameter U-Net on 16x16 latents is a long sequence
+of very small kernels. An A100 has about 4.8 times the T4's float16 throughput, but that headroom
+is irrelevant to a workload using 2.4% of what it already has, so the realistic gain is nearer
+1.5-2.5x and comes from memory speed rather than arithmetic. Since the A100 bills at roughly
+three times the T4 rate, it would likely cost more in total while saving under an hour. The
+encoding stage is partly CPU-bound on the bicubic resize as well, so it would not speed up
+proportionally either.
+
+The same measurement explains why batch size trades against learning here. Being latency-bound
+means halving the batch does not halve the step time, so a smaller batch buys more optimiser
+steps per epoch for less than proportional wall-clock — which matters when the prescribed
+learning rate is the thing limiting progress.
+
 One correction to something I wrote before running it. `torch.cuda.is_bf16_supported()` answers
 `True` on this T4, which contradicts the flat claim that an sm75 card has no bfloat16. The
 function counts emulated support. Native bfloat16 arrives with sm80, so float16 with a gradient
@@ -93,11 +110,27 @@ for the full training set — and the 50 training epochs read from that cache an
 VAE again. Running the VAE inside the training loop instead would multiply the encoding cost by
 fifty.
 
-Three things protect a long run. The latent cache is keyed by resolution and smoke flag, so
-re-running after a disconnect reuses it instead of re-encoding. Training checkpoints every 5
-epochs and resumes from the checkpoint automatically, so a dropped session costs at most 5
-epochs. And the VAE encoder halves its working chunk and retries on an out-of-memory error
-rather than dying partway through a ten-minute pass.
+Four things protect a long run. The latent cache is keyed by resolution, VAE precision and smoke
+flag, so re-running after a disconnect reuses it instead of re-encoding. Training checkpoints
+every 5 epochs and resumes automatically, so a dropped session costs at most 5 epochs. The VAE
+encoder halves its working chunk and retries on an out-of-memory error rather than dying partway
+through a ten-minute pass. And checkpoints are keyed by run — see below.
+
+**A defect the smoke run set up and the audit caught.** The latent cache was keyed by the smoke
+flag but the training checkpoint was not: it was written to `ckpt/prescribed.pt` regardless.
+`/content` survives a kernel restart, so the smoke run's checkpoint, holding weights fitted to
+2,048 images at epoch 2, was still on disk. Setting `SMOKE = False` and running would have
+rebuilt the latent cache correctly, then resumed that checkpoint — training 48 epochs instead of
+50, starting from the smoke weights, and prepending two meaningless points to the loss curve.
+Nothing would have raised an error. Checkpoints now carry the same key as the cache
+(`prescribed_full_e50_b128.pt`), and four cases are covered by a test: a fresh run, a re-run of a
+completed run, a graded run with a stale smoke checkpoint present, and a part-way resume.
+
+That test also caught a smaller defect of mine. Wall-clock, step count, skipped AMP steps and
+peak memory were measured per invocation, so re-running the training cell after it had finished
+reported a few milliseconds of wall-clock and a peak memory near zero. Those four totals are now
+carried in the checkpoint and accumulated across resumes, and the checkpoint is rewritten with
+the final totals so the stored and reported values agree.
 
 If encoding turns out slower than expected, `N_TRAIN` in the config cell caps the number of
 images; everything downstream adapts.
