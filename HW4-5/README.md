@@ -25,12 +25,12 @@ the real runs, because they have to quote measured numbers.
 
 ## How to run it
 
-### 1. Colab T4, smoke pass
+### 1. Smoke pass
 
-Upload the notebook, pick a T4 runtime, and run top to bottom with the config cell left alone:
+Upload the notebook, attach an A100 runtime, and run top to bottom with the config cell left alone:
 
 ```python
-PROFILE = "colab_t4"
+PROFILE = "colab_a100"
 SMOKE = True
 RUN_VLLM = False
 ```
@@ -38,10 +38,10 @@ RUN_VLLM = False
 That is 800 rows and one epoch, which is only there to prove every cell works. It takes a few
 minutes. Nothing in the smoke pass is reportable.
 
-### 2. Colab T4, real pass
+### 2. Real pass
 
 Set `SMOKE = False` and run top to bottom again. That is the full 5,000 rows and three epochs, and
-it fills `measurements/tesla-t4/`.
+it fills `measurements/nvidia-a100-sxm4-40gb/`.
 
 ### 3. vLLM
 
@@ -51,15 +51,29 @@ disk, then set `RUN_VLLM = True` and re-run from the config cell down through th
 The Hugging Face pipeline baseline runs either way, so Table HW4.1 is never empty — it just has one
 engine in it instead of two.
 
-### 4. The lab card
+### 4. The second card
 
-Switch to `PROFILE = "lab_gpu"` and run the same notebook unchanged. The longer batch ladder and the
-larger vLLM model are the only differences.
+Part A, Part D and Table HW4.5.1 are all written per card, so a second card is needed. Switch
+`PROFILE` to `colab_t4` for a T4 session, or `lab_gpu` on the lab hardware, and run the same
+notebook unchanged. The batch ladder and the vLLM model size are the only things the profile
+changes.
 
 Results are written under `measurements/<gpu-slug>/`, keyed off the GPU name reported by the driver.
 The Part A plot, the max-batch ratio cell and Table HW4.1 all glob across `measurements/*/`, so once
 two cards have run, the two-card comparisons assemble themselves from the files on disk. No code
 changes are needed to compare cards.
+
+### Cost
+
+On Colab the burn rate is roughly 5.4 compute units per hour for the A100 and 1.2 for the T4, and a
+full pass is well under two hours on either, so both cards together cost under about ten units.
+Units are charged on wall-clock connected time rather than GPU utilisation, so disconnect the
+runtime as soon as a pass finishes.
+
+Part C is the exception: no Colab tier gives two GPUs in one session, so the DDP run has to happen
+either on the lab's assigned pairing or on Kaggle's free 2x T4, which costs no compute units. On a
+single-GPU runtime the notebook validates the DDP script at world size 1 and says plainly that
+scaling efficiency and interconnect bandwidth are not applicable until it runs on a real pairing.
 
 ### Install
 
@@ -99,10 +113,26 @@ They need the measured numbers in front of them.
 
 Peak memory is `torch.cuda.max_memory_allocated()` after `reset_peak_memory_stats()`, taken per arm.
 Throughput probes synchronise before and after the timed region and discard a warm-up step, because
-CUDA launches are asynchronous and the first step pays for kernel compilation. Evaluation runs in
-fp32 for every arm, so precision is never an uncontrolled variable in the Part B accuracy column.
-AMP uses bf16 where the card supports it and fp16 with a `GradScaler` where it does not, which on a
-T4 (sm75) means fp16.
+CUDA launches are asynchronous and the first step pays for kernel compilation. Each probe is bounded
+by a sample budget rather than a fixed step count, so a batch of 4096 does not cost a hundred times
+what a batch of 8 costs. Evaluation runs in fp32 for every arm, so precision is never an
+uncontrolled variable in the Part B accuracy column. AMP uses bf16 where the card supports it and
+fp16 with a `GradScaler` where it does not, which on an A100 means bf16 and on a T4 (sm75) fp16 —
+that difference has to be disclosed when comparing the two cards' mixed-precision rows.
+
+Two choices worth flagging because they affect how the numbers read:
+
+**TF32 is pinned off.** An Ampere card will quietly run fp32 matmuls on tensor cores in TF32, which
+would make the baseline already half mixed-precision and hide most of what the AMP arm is meant to
+show. Both `matmul.allow_tf32` and `cudnn.allow_tf32` are set to `False` and recorded in the
+experiment info, so the baseline is a true fp32 baseline and the AMP speedup is attributable.
+
+**The batch ladder reads a tiled copy of the train split.** The 70% train split is only about 3,500
+rows, so on a 40 GB card the ladder would run out of rows before it ran out of memory and the
+"largest batch that runs" would be a property of the dataset rather than the hardware. The probes
+therefore read the train split tiled enough times to feed the largest rung. It is used for timing
+and peak memory only, never for accuracy, and no example appears that was not already in the train
+split.
 
 On CPU the memory sections report zero and the ranking metric is degenerate. That is expected; those
 numbers only mean something on a GPU.
