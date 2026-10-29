@@ -18,12 +18,40 @@ classes the reconstruction and forward-diffusion figures show.
 
 | file | what it is |
 |---|---|
-| `hw9_latent_diffusion.ipynb` | the submission, to be committed with all outputs intact |
+| `hw9_latent_diffusion.ipynb` | the submission, committed with every output intact |
+| `METRICS.md` | every measured number, generated from `results.json` rather than typed |
+| `RUN_LOG.txt` | the console output of the committed run, cell by cell |
+| `AI_USE.md` | the assistant-use appendix required by section 0.5 |
+| `results.json` | machine-readable results the final notebook cell wrote |
+| `METRICS_fragment.md` | the summary table the notebook emitted, kept as written |
+| `figure_1.png` … `figure_8.png` | the figures, also embedded inline in the notebook |
 | `README.md` | this file |
 
-After the run, `results.json`, `METRICS_fragment.md` and `figure_1.png` to `figure_7.png`
-(`figure_8.png` if the diagnostic arm is used) land in the working directory and get committed
-alongside `METRICS.md`, `RUN_LOG.txt` and `AI_USE.md`.
+## What the run produced
+
+One Tesla T4, 2.218 measured GPU-hours. The headline is that the prescribed configuration works,
+which is not what I predicted.
+
+| | |
+|---|---|
+| final training loss | 0.09522, against the 1.0 a model predicting zero noise scores |
+| growth the denoiser cancels | 100.0% — final latent std 1.2781 against 1.2718 for the training latents |
+| finite generated pixels | 1.0000, first non-finite step `None` |
+| samples | 64 conditional images, labels respected across all ten classes |
+| diagnostic arm at 10x the learning rate | loss 0.08169, cancels the same 100.0% |
+
+The measurement that carries the assignment is the cancellation figure, not the loss. A
+noise-prediction MSE of 0.095 means little on its own, so the notebook simulates the full
+1000-step reverse chain with the model replaced by eps = 0, which ends at std 220.01, and reports
+the real run's final latent scale as the fraction of that amplification the denoiser cancels. The
+same metric read 2.5% on the two-epoch smoke run, so it discriminates across the whole range.
+
+`METRICS.md` has the rest. Two things in it are corrections to my own earlier claims, kept rather
+than quietly fixed: the chain's endpoint for an untrained model is 220 and not the 157 I first
+wrote, because 157 applies only to the initial latent while the posterior noise injected at each
+step is also amplified by the remainder of the chain; and figure 6's caption calls w=0
+unconditional when under this parameterisation w=0 is the conditional model unguided and only
+w=-1 drops the label.
 
 ## What the brief specifies, and where it has to be interpreted
 
@@ -70,36 +98,39 @@ in the same session. Setting `SMOKE = True` instead gives a few-minute proof-of-
 images for 2 epochs, which is useful after changing anything but is not needed to produce the
 submission.
 
-Cost of the graded pass, projected from the measured smoke run on a Tesla T4 (15,360 MiB,
-compute capability 7.5, driver 580.82.07, torch 2.11.0+cu130, diffusers 0.42.0):
+Cost of the graded pass, as projected from the smoke run against what it actually took, on a
+Tesla T4 (15,360 MiB, compute capability 7.5, driver 580.82.07, torch 2.11.0+cu130,
+diffusers 0.42.0):
 
-| stage | measured on 2,048 images | projected for 60,000 |
+| stage | projected | measured |
 |---|---|---|
-| VAE encoding | 146 images/s, peak 1.35 GB | about 7 min, once |
-| U-Net training | 4 optimiser steps/s at batch 128, peak 2.36 GB | 117 s/epoch, so 1.6 h for 50 |
-| sampling 1000 reverse steps | 24 ms/step at batch 32, peak 1.63 GB | 1-2 min for 64 images |
-| diagnostic arm | same shape as the prescribed run | another 1.6 h |
-| total | | about 3.5 h, near 6 compute units |
+| VAE encoding | about 7 min, once | 429 s at 140 img/s, peak 1.35 GB |
+| U-Net training | 117 s/epoch, so 1.6 h for 50 | 61.9 min at 806 latents/s, peak 2.58 GB |
+| sampling 1000 reverse steps | 1-2 min for 64 images | 67 s, peak 2.14 GB |
+| diagnostic arm | another 1.6 h | 62.9 min, peak 2.92 GB |
+| total | about 3.5 h | 2.218 GPU-hours |
 
-Peak memory never exceeded 2.4 GB of the 15.4 GB available, so the T4 is not the binding
-constraint here; wall-clock is.
+Encoding came in exactly on projection. Training came in well under it: the smoke run suggested
+4 optimiser steps/s and the full run sustained 6.3, because a 2,048-image slice is too small to
+amortise the per-epoch overheads the projection assumed scaled linearly. Peak memory never
+exceeded 2.92 GB of the 15.4 GB available, so the T4 was never the binding constraint;
+wall-clock was.
 
-**Why a faster card would not help much.** Counting the U-Net's operations gives 386.6 GFLOP per
-forward-and-backward pass at batch 128, which is 3.02 GFLOP per sample. At the measured 4
-optimiser steps per second that is 1.55 TFLOP/s, or **2.4% of the T4's roughly 65 TFLOP/s
+**Why a faster card would not have helped much.** Counting the U-Net's operations gives 386.6
+GFLOP per forward-and-backward pass at batch 128, which is 3.02 GFLOP per sample. At the measured
+6.3 optimiser steps per second that is 2.43 TFLOP/s, or **under 4% of the T4's roughly 65 TFLOP/s
 float16 peak**. The run is therefore nowhere near compute-bound: it is limited by kernel launch
-overhead and memory latency, because a 14M-parameter U-Net on 16x16 latents is a long sequence
-of very small kernels. An A100 has about 4.8 times the T4's float16 throughput, but that headroom
-is irrelevant to a workload using 2.4% of what it already has, so the realistic gain is nearer
-1.5-2.5x and comes from memory speed rather than arithmetic. Since the A100 bills at roughly
-three times the T4 rate, it would likely cost more in total while saving under an hour. The
-encoding stage is partly CPU-bound on the bicubic resize as well, so it would not speed up
-proportionally either.
+overhead and memory latency, because a 14M-parameter U-Net on 16x16 latents is a long sequence of
+very small kernels. An A100 has about 4.8 times the T4's float16 throughput, but that headroom is
+irrelevant to a workload using 4% of what it already has, so the realistic gain is nearer 1.5-2.5x
+and comes from memory speed rather than arithmetic. Since the A100 bills at roughly three times
+the T4 rate, it would have cost more in total while saving under an hour. The encoding stage is
+partly CPU-bound on the bicubic resize as well, so it would not have sped up proportionally
+either.
 
-The same measurement explains why batch size trades against learning here. Being latency-bound
-means halving the batch does not halve the step time, so a smaller batch buys more optimiser
-steps per epoch for less than proportional wall-clock — which matters when the prescribed
-learning rate is the thing limiting progress.
+That measurement is what kept this on a T4, and the outcome vindicates it: the whole assignment
+cost 2.218 GPU-hours on the cheapest available accelerator, and the prescribed configuration
+converged on it.
 
 One correction to something I wrote before running it. `torch.cuda.is_bf16_supported()` answers
 `True` on this T4, which contradicts the flat claim that an sm75 card has no bfloat16. The
@@ -190,35 +221,60 @@ from a raw number into a calibrated one: 0% is a model that predicts nothing, 10
 that holds the latent at the training scale. It is the single most informative number about
 sample quality in the whole notebook, and it costs no model forward passes to produce.
 
-## What the smoke run established about the data
+## What the data itself establishes, independent of the model
 
-Two measurements from the proof-of-run are worth carrying into the write-up because they are
-properties of the data rather than of the model, and the full run will not change them.
+Two measurements are properties of the dataset and the pretrained VAE rather than of anything
+trained here. The smoke run established both, and the full run moved them by under 3%, which is
+itself a small confirmation that the smoke slice was representative.
 
-The VAE round trip is very accurate on this dataset: MSE 0.000696 in the VAE's own space and
-0.002174 against the original 28x28 images. The posterior standard deviation averages 0.0006,
+The VAE round trip is very accurate on this dataset: MSE 0.000675 in the VAE's own space and
+0.002235 against the original 28x28 images. The posterior standard deviation averages 0.0006,
 meaning the encoder is very nearly deterministic here — unsurprising, since upscaled 28x28
 greyscale garments carry far less information than the natural images the VAE was fitted to.
-Decoding without undoing the scaling factor costs 504 times the error, which is what makes the
+Decoding without undoing the scaling factor costs 515 times the error, which is what makes the
 1/s step worth demonstrating rather than just asserting.
 
 More interesting: the scaling factor does not actually standardise this dataset. The raw latents
-have standard deviation 6.943, and multiplying by 0.18215 gives 1.265 rather than 1.0. The
-constant was calibrated on natural images, not on upscaled FashionMNIST, so the latents fed to
-the diffusion process are about 26% wider than the unit variance the schedule assumes. The
-forward process still works, but it is a real mismatch between the prescribed constant and this
-data, and the measured per-timestep latent standard deviations (1.41 at t=0 falling to 0.99 at
-t=1000) show it being washed out as the unit-variance noise term comes to dominate.
+have standard deviation 6.982, and multiplying by 0.18215 gives 1.2718 rather than 1.0. The
+constant is not arbitrary — it is the `scaling_factor` in the checkpoint's own config, agreeing
+with the brief to all five digits — but it was calibrated on natural images, not on upscaled
+FashionMNIST, so the latents fed to the diffusion process are 27% wider than the unit variance
+the schedule assumes. The consequence is that the signal term in the forward process is louder
+than the schedule's design point and the effective SNR at every timestep sits slightly above
+nominal. The measured per-timestep latent standard deviations (1.41 at t=0 falling to 0.99 at
+t=1000) show it being washed out as the unit-variance noise term comes to dominate. The run
+converged regardless, and changing the constant would disagree with both the brief and the
+checkpoint, so it stands — but it is a real mismatch inherited from reusing a pretrained
+component outside its original domain, and worth naming rather than absorbing silently.
 
-## A note on the prescribed learning rate
+## A note on the prescribed learning rate, and why I was wrong about it
 
-This is worth stating before the run rather than explaining after it. The reference DDPM trains
-for roughly 800,000 steps at 2e-4. Fifty epochs at batch 128 on 60,000 images is about 23,000
-steps at 2e-5 — roughly a fiftieth of the steps at a tenth of the rate. I expect the samples to
-underfit, and the measurements are arranged to show whether that happens and by how much: the
-final loss is reported against the 1.0 that a model predicting zero noise would score, and the
-last five epochs are compared against the five before them to show whether the curve was still
-moving when the run ended.
+This section was written before the run and is kept as written, with the outcome appended, because
+being wrong in a recorded way is more useful than being right in a revised one.
+
+> This is worth stating before the run rather than explaining after it. The reference DDPM trains
+> for roughly 800,000 steps at 2e-4. Fifty epochs at batch 128 on 60,000 images is about 23,000
+> steps at 2e-5 — roughly a fiftieth of the steps at a tenth of the rate. I expect the samples to
+> underfit, and the measurements are arranged to show whether that happens and by how much: the
+> final loss is reported against the 1.0 that a model predicting zero noise would score, and the
+> last five epochs are compared against the five before them to show whether the curve was still
+> moving when the run ended.
+
+It did not underfit. The loss fell 0.67570 to 0.09522 against that 1.0 baseline, 98% of the drop
+arrived inside the first 16 epochs, the last five epochs improved by 1.22% over the five before
+them, and the denoiser cancels 100.0% of the chain's amplification. The run is converged, not
+truncated.
+
+The flaw in my reasoning was the comparison, not the arithmetic. DDPM's 800,000 steps buy 256x256
+natural images; this run learns 4x16x16 latents of greyscale clothing on black backgrounds, a far
+smaller and more repetitive distribution. The step count that matters is the one relative to task
+difficulty, and I had an analogy in place of a measurement of it. Scaling a step budget across
+datasets by ratio alone is the specific mistake, and it is the one worth remembering.
+
+What saves the section is that the measurements were arranged to settle the question either way,
+so the wrong prediction cost nothing. The diagnostic arm is the reason the conclusion is positive
+rather than merely permissive: at ten times the learning rate the loss is 14% lower and the
+cancellation is identical, so the prescribed configuration was adequate rather than just survivable.
 
 The brief permits skipping a second hyperparameter configuration, so the diagnostic arm is not a
 required model. It runs anyway, because "the learning rate was too low for this step budget" is a

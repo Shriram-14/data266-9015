@@ -1,0 +1,267 @@
+RUN LOG - DATA 266 Homework 9, latent diffusion and stable diffusion
+Shriram Dundigalla, SJSU ID 019099015
+
+Console output of the committed run of hw9_latent_diffusion.ipynb, executed on Colab with
+Runtime > Run all. Cell numbers below are notebook cell indices; the execution counts in the
+committed file run 27 to 52 in order, which is the sequence shown here.
+
+Tesla T4, driver 580.82.07, compute capability 7.5, 15360 MiB
+torch 2.11.0+cu130, diffusers 0.42.0, python 3.13.16
+run timestamp 2026-10-29T03:40:28+00:00
+2.218 measured GPU-hours in total
+
+Two Colab sessions were involved and the log below is from the second. The first session trained
+both arms and died during the final cells; the second resumed both from their epoch-50
+checkpoints, which is why the training cells report wall-clock times they did not spend in
+this session. Those totals are the real ones: they are accumulated in the checkpoint across
+sessions rather than measured per invocation. The resume is stated explicitly in the output of
+the two training cells below.
+
+==========================================================================
+
+[cell 1]  every knob for the whole notebook, so nothing below has a hidden constant in it
+smoke=False  images 128x128 -> latents 4x16x16
+T=1000, beta linear [0.0001, 0.02], guidance w=3.0
+50 epochs, lr 2e-05, batch 128, label dropout 0.1
+outputs -> /content/hw9_out
+
+[cell 2]  install only what this runtime is missing; Colab already ships torch, torchvision and matplotlib
+diffusers already present
+torchvision already present
+torch 2.11.0+cu130 | torchvision 0.26.0+cu130 | diffusers 0.42.0
+
+[cell 3]  the GPU identity capture step 0 asks for, recorded into the results so the run is traceable
+device                     cuda
+torch                      2.11.0+cu130
+timestamp_utc              2026-10-29T03:40:28+00:00
+name                       Tesla T4
+uuid                       GPU-26d2eef8-a640-1155-a72e-dcfd4da679f3
+driver                     580.82.07
+memory_total               15360 MiB
+compute_capability         7.5
+bf16_including_emulation   True
+bf16_native                False
+
+mixed precision dtype: torch.float16
+
+[cell 5]  FashionMNIST upscaled to what the VAE wants, keeping the untouched 28x28 copy for the error metric
+train set 60000 images, all of them
+vae-ready tensor (3, 128, 128) range [-1.00, 0.99]
+original tensor  (1, 28, 28) range [0.00, 1.00]
+CLS_A=5 is sandal, CLS_B=7 is sneaker
+
+[cell 6]  load the pretrained VAE and check its own config agrees with the scaling factor the brief gives
+/usr/local/lib/python3.13/dist-packages/huggingface_hub/utils/_validators.py:206: UserWarning: The `local_dir_use_symlinks` argument is deprecated and ignored in `hf_hub_download`. Downloading to a local directory does not use symlinks anymore.
+  warnings.warn(
+stabilityai/sd-vae-ft-mse: 83.7M parameters, weights in float32
+force_upcast in its config: True
+scaling_factor in the model config: 0.18215
+scaling factor the brief specifies: 0.18215
+they agree, so s = 0.18215 is the model's own constant and not an arbitrary choice
+
+[cell 7]  the round trip: encode, scale, decode, and measure the error in both the VAE's space and the original one
+over 256 images
+  MSE in the VAE's own space, 3x128x128 in [-1,1] : 0.000675
+  MSE against the original 1x28x28 in [0,1]                 : 0.002235
+  MSE if the scaling is never undone before decoding        : 0.347335
+
+forgetting to unscale costs 515x the error
+
+[cell 9]  why 0.18215: the raw latents are not unit-variance and the constant is what makes them roughly so
+mean posterior sigma                 0.0006
+std of the unscaled latents          6.9820
+std after multiplying by 0.18215      1.2718
+mean after scaling                   -0.0432
+non-finite values from the fp16 VAE  0
+
+the diffusion schedule assumes unit-variance data, which is what the constant buys
+
+[cell 10]  encode once and cache, so the 50 training epochs never pay for the VAE again
+reusing the cache at /content/hw9_out/latents_128_full_vaefp32.pt
+
+cached latents (60000, 4, 16, 16), 235 MB on disk
+encoding took 429s (140 img/s), peak 1.35 GB
+compression: 49152 values per image -> 1024, a factor of 48
+
+[cell 12]  the schedule, and the three derived quantities the rest of the notebook actually uses
+beta: 0.00010 -> 0.02000 over 1000 steps
+     t  index   alpha-bar   signal    noise
+     0  clean    1.000000    1.000    0.000
+   200    199    0.659039    0.812    0.584
+   500    499    0.078587    0.280    0.960
+   800    799    0.001532    0.039    0.999
+  1000    999    0.000040    0.006    1.000
+
+[cell 13]  figure 2: decode the noisy latents so the corruption is visible as images rather than as tensors
+     t  std of z_t
+     0      1.4092
+   200      1.2707
+   500      1.0223
+   800      0.9909
+  1000      0.9911
+
+[cell 14]  figure 3: where the schedule actually destroys the signal, which is not spread evenly over t
+SNR passes 1 at t = 259, and alpha-bar passes 0.5 at t = 259
+alpha-bar at t=200 is 0.659 but at t=500 it is already 0.079
+
+[cell 15]  the same chain with the model replaced by eps == 0, which is the scale a denoiser that has
+a chain driven by eps == 0 ends at std 220.01
+the training latents sit at        1.27
+
+that endpoint is 157x on the initial latent, plus the posterior noise
+each step injects and the rest of the chain then amplifies. nothing opposes that growth
+except the eps subtraction, so the final latent scale reads out how well the denoiser works
+
+[cell 17]  the building blocks: sinusoidal time embedding, residual block, and the two attention flavours
+blocks defined: SinusoidalPosEmb, ResBlock, SelfAttn, CrossAttn
+
+[cell 18]  the U-Net itself, assembled so the attention resolutions fall exactly where the brief asks
+LatentUNet defined
+
+[cell 19]  instantiate it, confirm the shapes, and confirm attention sits where the brief asked
+parameters                 14.28M
+input / output             (4, 4, 16, 16) -> (4, 4, 16, 16)
+level resolutions          [16, 8, 4]
+self-attention at          [16] and the 4x4 bottleneck
+cross-attention            bottleneck only, over 4 label tokens
+label embedding rows       11 (10 classes + null at index 10)
+output at init             0.0e+00 max abs, because conv_out is zero-initialised
+swapping the label moves   0.3601 mean abs in the last hidden state
+nudging t by one moves     0.0162
+both conditioning paths are wired
+
+[cell 21]  the cached latents are small enough to live on the card, which removes the host transfer from every step
+latent cache 235 MB, kept on the GPU
+an epoch is 468 steps at batch 128, so 50 epochs is 23,400 optimiser steps
+
+[cell 22]  one training function, so the prescribed run and the optional diagnostic arm differ only in the learning rate
+train() defined
+
+[cell 23]  the prescribed run: 50 epochs at 2e-5
+training the prescribed configuration, lr=2e-05
+resuming prescribed from epoch 50 (61.9 min already spent)
+
+steps                 23400
+wall clock            61.9 min (806 latents/s)
+peak GPU memory       2.58 GB
+loss epoch 1 -> 50  0.67570 -> 0.09522
+amp steps skipped     5
+last 5 epochs vs the 5 before: 0.09542 vs 0.09660 (+1.22% change)
+
+[cell 24]  figure 4: the loss curve, and how much of the drop happened in the first few epochs
+total drop            0.58048
+drop over the first 16 epochs: 0.56831 (98% of the total)
+final loss            0.09522
+
+a perfectly uninformative denoiser predicting zero noise would score 1.0, since the targets are unit normal
+
+[cell 26]  the reverse process, tracing the latent scale so a diverging chain is visible rather than silent
+sampler ready: 1000 reverse steps, guidance w=3.0, float32
+
+[cell 27]  figure 5: the 64-image conditional grid the brief asks for, labels 0-9 repeated
+sampled 64 images in 67s (67 ms per reverse step) in float32
+peak GPU memory during sampling  2.14 GB
+
+how the latent scale moved down the chain
+     t     std of z      max |z|    max |eps|
+   999        1.000        4.536        4.333
+   900        0.994        4.585        4.538
+   800        1.003        4.638        4.860
+   700        1.003        4.642        4.633
+   600        1.006        4.885        4.648
+   500        1.027        4.529        4.403
+   400        1.064        4.314        4.514
+   300        1.115        4.286        4.517
+   200        1.187        4.606        4.542
+   100        1.247        4.731        3.839
+     0        1.278        4.715        2.579
+
+std of the final latent          1.2781
+the training latents sat at      1.2718
+a model predicting nothing ends   220.0121
+so the denoiser cancels          100.0% of the chain's amplification
+first non-finite step            None
+fraction of finite pixels        1.0000
+
+[cell 28]  figure 6: the same seeds at three guidance scales, to see what w=3 is actually buying
+     w  latent std   image std   finite
+   0.0      1.2859      0.5680  100.00%
+   3.0      1.2601      0.7207  100.00%
+   7.5      1.2522      0.7569  100.00%
+
+[cell 29]  did it generate garments or grey mush: compare the samples' pixel statistics against real data
+finite generated pixels: 1.0000
+
+                                   real  generated
+mean                             0.2887     0.3178
+std                              0.3520     0.3601
+frac_near_zero                   0.5304     0.4817
+mean_per_image_std               0.3228     0.3187
+frac_flat_images                 0.0000     0.0000
+
+[cell 31]  the one-variable control: identical seed, data, architecture and epoch count, only the learning rate differs
+training the diagnostic arm, lr=0.0002
+resuming control from epoch 50 (62.9 min already spent)
+
+                               prescribed      control
+learning rate                       2e-05       0.0002
+final loss                        0.09522      0.08169
+final latent std                     1.28         1.27
+growth cancelled                  100.0%       100.0%
+
+everything except the learning rate was held identical, so the gap is attributable to it and to nothing else
+
+[cell 33]  collect every measured number into results.json and a METRICS fragment, so nothing is retyped by hand
+# HW9 measured summary
+
+card: Tesla T4, uuid GPU-26d2eef8-a640-1155-a72e-dcfd4da679f3, driver 580.82.07
+torch 2.11.0+cu130, diffusers 0.42.0, run 2026-10-29T03:40:28+00:00
+smoke mode: False
+
+| quantity | value |
+|---|---|
+| images encoded | 60,000 at 128x128 |
+| latent shape | 4x16x16, compression 48x |
+| VAE reconstruction MSE (VAE space) | 0.000675 |
+| VAE reconstruction MSE (28x28 original) | 0.002235 |
+| MSE if scaling is not undone | 0.3473 |
+| latent std, unscaled then scaled | 6.982 -> 1.272 |
+| encoding time | 429s (140 img/s) |
+| latent cache on disk | 235 MB |
+| U-Net parameters | 14,283,524 |
+| self-attention resolutions | [16] plus the 4x4 bottleneck |
+| training | 50 epochs, lr 2e-05, batch 128, 23,400 steps |
+| final training loss | 0.09522 |
+| training wall clock | 61.9 min (806 latents/s) |
+| training peak memory | 2.58 GB |
+| sampling | 64 images, w=3.0, 1000 steps, 67s in float32 |
+| sampling peak memory | 2.14 GB |
+| final latent std | 1.28, against 1.27 for training latents |
+| a zero-prediction chain ends at | 220.01 |
+| growth the denoiser cancels | 100.0% |
+| finite generated pixels | 1.0000 |
+| total measured GPU-hours | 2.218 |
+| diagnostic arm, lr 0.0002 | final loss 0.08169, cancels 100.0%, 62.9 min |
+
+wrote results.json (11 KB) and METRICS_fragment.md
+
+==========================================================================
+
+No cell raised an exception. The only stderr in the run is a huggingface_hub deprecation
+warning about local_dir_use_symlinks, emitted while downloading the VAE weights, and a
+DataLoader notice that the encoding pass asks for more workers than Colab suggests for this
+machine. Neither affects any measured value.
+
+Eight figures were written to figure_1.png through figure_8.png and are also embedded inline
+in the committed notebook. Every number in METRICS.md is read out of results.json, which the
+final cell wrote from the same run.
+
+Two checks in the log are worth pointing at, because they are the ones that would have caught
+a silently broken run:
+  - the schedule cell puts SNR = 1 at t=259 and alpha_bar = 0.5 at t=259. Those are computed
+    separately and must agree, since SNR = alpha_bar / (1 - alpha_bar).
+  - the wiring cell reports that swapping the label moves the last hidden state 0.3601
+    and nudging t by one moves it 0.0162. Both are asserted to be non-zero, because the
+    output layer is zero-initialised and comparing network outputs at init would compare two
+    zero tensors and prove nothing.
+
