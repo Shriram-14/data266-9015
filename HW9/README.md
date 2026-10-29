@@ -60,13 +60,15 @@ block degenerates into a learned bias.
 
 ## How to run it on a Colab T4
 
-Runtime → Change runtime type → T4 GPU, then Run all. The notebook installs `diffusers` if the
-runtime lacks it and downloads FashionMNIST and the VAE on first use.
+Runtime → Change runtime type → T4 GPU, then Run all. That is the whole procedure; nothing needs
+editing. The notebook installs `diffusers` if the runtime lacks it and downloads FashionMNIST and
+the VAE on first use.
 
-Run it twice. `SMOKE = True` in the config cell is the default and gives a cheap proof-of-run on
-2,048 images for 2 epochs in a few minutes, which is there to catch an environment problem
-before any money is spent. Once that passes, set `SMOKE = False` and run all again for the
-graded pass.
+The committed configuration is the graded one: `SMOKE = False`, the full 60,000 images, 50 epochs
+at 2e-5, batch 128, 64 conditional samples, and `RUN_CONTROL = True` so the diagnostic arm runs
+in the same session. Setting `SMOKE = True` instead gives a few-minute proof-of-run on 2,048
+images for 2 epochs, which is useful after changing anything but is not needed to produce the
+submission.
 
 Cost of the graded pass, projected from the measured smoke run on a Tesla T4 (15,360 MiB,
 compute capability 7.5, driver 580.82.07, torch 2.11.0+cu130, diffusers 0.42.0):
@@ -76,7 +78,8 @@ compute capability 7.5, driver 580.82.07, torch 2.11.0+cu130, diffusers 0.42.0):
 | VAE encoding | 146 images/s, peak 1.35 GB | about 7 min, once |
 | U-Net training | 4 optimiser steps/s at batch 128, peak 2.36 GB | 117 s/epoch, so 1.6 h for 50 |
 | sampling 1000 reverse steps | 24 ms/step at batch 32, peak 1.63 GB | 1-2 min for 64 images |
-| total | | about 1.9 h, near 3.5 compute units |
+| diagnostic arm | same shape as the prescribed run | another 1.6 h |
+| total | | about 3.5 h, near 6 compute units |
 
 Peak memory never exceeded 2.4 GB of the 15.4 GB available, so the T4 is not the binding
 constraint here; wall-clock is.
@@ -217,12 +220,17 @@ final loss is reported against the 1.0 that a model predicting zero noise would 
 last five epochs are compared against the five before them to show whether the curve was still
 moving when the run ended.
 
-The brief permits skipping a second hyperparameter configuration, so the notebook does not train
-one by default. But "the learning rate was too low for this step budget" is a claim, and the only
-way to turn it into evidence is to change exactly that one number and nothing else. `RUN_CONTROL`
-in the config cell does that, at the cost of a second training run. The sensible order is to run
-the prescribed configuration first and decide from its loss curve and samples whether the extra
-run is worth buying.
+The brief permits skipping a second hyperparameter configuration, so the diagnostic arm is not a
+required model. It runs anyway, because "the learning rate was too low for this step budget" is a
+claim, and the only way to turn it into evidence is to change exactly that one number and nothing
+else: same seed, same cached latents, same architecture, same 50 epochs, same batch, learning
+rate 2e-4 instead of 2e-5. Running it in the same session as the prescribed configuration means
+the comparison exists whichever way the prescribed run goes, and no second booking is needed.
+
+The comparison is reported as a table at the end, and the number to read is not the loss but the
+share of the chain's amplification each arm cancels. Zero means the model predicts nothing and
+the decoder is handed a latent two hundred times too large; one hundred percent means it holds
+the latent at the training scale. The smoke run managed 2.5% after 32 optimiser steps.
 
 ## Verification before the first Colab run
 
