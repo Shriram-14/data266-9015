@@ -16,7 +16,7 @@ to select — so they are recorded in the config cell and in `results.json` and 
 
 | file | what it is |
 |---|---|
-| `hw10_rag_reranking.ipynb` | the submission, to be committed with every output intact |
+| `hw10_rag_reranking.ipynb` | the submission, committed with every output intact |
 | `METRICS.md` | every measured number, generated from `results.json` rather than typed |
 | `RUN_LOG.txt` | the console output of the committed run, cell by cell |
 | `AI_USE.md` | the assistant-use appendix required by section 0.5 |
@@ -24,6 +24,27 @@ to select — so they are recorded in the config cell and in `results.json` and 
 | `METRICS_fragment.md` | the summary table the notebook emitted, kept as written |
 | `figure_1.png` … `figure_5.png` | the figures, also embedded inline in the notebook |
 | `README.md` | this file |
+
+## What the run produced
+
+One Tesla T4, about seven minutes of compute. 100 documents, 3.64 M characters, 3,377 and 3,431
+chunks under the two strategies, 100 evaluation queries, and 40 measured grid cells.
+
+| comparison | result |
+|---|---|
+| reranking | significant on 11 of 16 settings; +1.6 P@5 points on the easiest, +9.6 P@5 and +18.2 MRR on the hardest |
+| chunking | **a null result** — 0 of 16 precision and 0 of 16 MRR differences have intervals excluding zero |
+| memory, elliptical follow-up | +20.8 P@5 points, 95% CI [+17.2, +24.6] |
+| memory, topic shift | **-24.2 P@5 points**, 95% CI [-28.4, -20.2] |
+
+The chunking null is the result I least expected and the one I am most confident about, because
+the confidence intervals are what establish it. The memory pair is the finding worth arguing
+about: the same mechanism, unchanged, is worth +20.8 points in one condition and -24.2 in
+another, and that is a property of concatenation rather than a bug in it.
+
+`METRICS.md` has every number. Two entries in it are corrections to claims I made in this file
+before the run, kept rather than quietly edited: the HNSW defaults turned out to be adequate at
+this corpus size, and structure-aware chunking did not win on MRR as I predicted.
 
 ## How to run it on Colab
 
@@ -107,11 +128,12 @@ So the notebook crosses two axes instead of picking one:
 - query hardness: the full abstract sentence, or eight content words from it
 - relevance: document-level, or passage-level with a fixed gold set
 
-That is four difficulty settings, and every comparison is reported in all four. In the prototype
-the reranking gain grew by roughly a factor of four between the easiest and the hardest setting,
-with MRR moving further than Precision@K; `METRICS.md` has what the committed run measured. The
-honest reading is not "reranking helps by X" but "how much reranking appears to help is mostly a
-statement about how hard you made the evaluation", which is what section 10 says.
+That is four difficulty settings, and every comparison is reported in all four. In the committed
+run the reranking gain goes from +1.6 Precision@5 points on the easiest setting to +9.6 points
+and +18.2 MRR points on the hardest, a factor of six, with MRR consistently moving further than
+Precision@K. Nothing about the retriever or the reranker differs between those two rows. The
+honest reading is therefore not "reranking helps by X" but "how much reranking appears to help is
+mostly a statement about how hard you made the evaluation", which is what section 10 says.
 
 The fixed-size passage-level gold set also removes a confound that makes raw Recall@K
 uncomparable. Under document-level relevance the size of the relevant set is the number of chunks
@@ -136,11 +158,15 @@ resampling queries and taking the mean difference is the right null to compare a
 `paired_ci` carries two self-tests: an interval over identical arms must contain zero, and one
 over arms separated by a constant must not.
 
-The reranking and memory effects turn out to be large enough that the intervals confirm what the
-means already said. Chunking is the one where they change the conclusion, from a claim to a
-measured "this sample does not support it in every setting".
+The reranking and memory effects turn out to be large enough that the intervals only confirm what
+the means already said. Chunking is the one where they change the conclusion outright: at 100
+queries, none of the sixteen precision differences and none of the sixteen MRR differences have
+an interval excluding zero, and the largest difference in either direction is 2.0 points. Without
+the bootstrap I would have reported the +5.0 points I saw on the 20-document subset as an effect.
+With it, the honest finding is that sentence-aware chunking makes no difference this experiment
+can detect on this corpus at this chunk size.
 
-## Two defects found before the first full run
+## One defect found before the first full run, and one precaution that was not needed
 
 **A chunker that hung instead of failing.** My first chunking strategy 2 was a hand-written
 greedy sentence packer that retained one sentence of overlap. If the retained sentence by itself
@@ -151,21 +177,22 @@ raised an error in Colab — it would have sat at a running cell indefinitely. T
 `RecursiveCharacterTextSplitter`, whose trailing `""` separator hard-splits an oversized unit,
 which has the side benefit of matching the splitter the course demos use.
 
-**ChromaDB's HNSW defaults silently lose half the true top-10.** HNSW is an approximate index, and
-I checked it against brute-force cosine rather than assuming. On a clustered 1024-dimensional
-sweep at this scale, the default `ef_search = 10` returned only 50% of the exact top-10 and got
-rank 1 wrong 53% of the time. At `ef_construction = 400, ef_search = 400` it returns 99.7% of the
-exact top-10 and rank 1 correctly every time, for about two extra milliseconds per query. Those
-are the settings the notebook uses, and section 3 re-measures tuned against default against exact
-on the real embeddings so the claim is checked rather than inherited from a sweep on synthetic
-data.
+**An approximate index that I could not assume was accurate.** HNSW is an approximate structure
+and its accuracy is governed by `ef_search`, whose ChromaDB default is small. On a clustered
+1024-dimensional sweep at this scale the default returned only half the exact top-10 and got rank
+1 wrong 53% of the time, so the notebook configures `ef_construction = 400, ef_search = 400` and
+then re-measures tuned against default against brute-force cosine on the real embeddings.
 
-This mattered more than noise would: the two chunking strategies have different embedding
-distributions, so there is no reason approximation error would be equal across them. An index
-that loses half the true neighbours unevenly would have confounded the chunking comparison
-specifically. The effect is also scale-dependent — at the 640 chunks of the smoke run the
-defaults are already exact, so this is invisible on a small test, which is why that cell reports
-the gap it actually measures rather than a fixed expectation.
+That re-measurement is the reason this entry is phrased as a precaution rather than a fix: on the
+real corpus the default is already essentially exact, 0.995 overlap@10 against 0.995 tuned, with
+rank 1 identical for every probe query. My synthetic sweep did not transfer. The tuned settings
+are kept because they cost half a millisecond per query, but they bought nothing measurable here.
+
+The check was still worth running, and this is the part I would defend. The two chunking
+strategies produce different embedding distributions, so there is no reason index error would be
+equal across them, and an index that lost neighbours unevenly would have confounded the chunking
+comparison specifically. Measuring it is what established that the numbers below describe
+retrieval rather than approximation — which is a different thing from assuming it.
 
 ## What the memory mechanism is, and what it is not
 
@@ -215,3 +242,9 @@ Three bugs the dry run caught that reading would not have: `matplotlib.use("Agg"
 imports, which would have produced a committed notebook with zero visible figures; a hardcoded
 "100 articles" in a print that was wrong whenever `N_DOCS` changed; and an index-fidelity assert
 strict enough to halt a fifteen-minute run on a marginal miss.
+
+And one it missed, which is the more useful lesson. The harness sets `RUN_GENERATION = False` to
+stay fast, so the generation cell was the one cell never executed locally — and it was the one
+cell that failed on Colab, because transformers 5 returns a `BatchEncoding` from
+`apply_chat_template` rather than a bare tensor. A cell excluded from the test for speed is a
+cell with no test. `AI_USE.md` has the traceback and the fix.

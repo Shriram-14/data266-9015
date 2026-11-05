@@ -1,0 +1,391 @@
+HW10 — run log
+==============================================================================
+
+Transcribed from the stream outputs of the committed notebook, in execution order.
+Progress bars and download counters are dropped. Everything else is verbatim, including
+the warnings the run produced.
+
+device               cuda
+name                 Tesla T4
+memory_total         14912 MiB
+compute_capability   7.5
+driver               13.0
+torch                2.11.0+cu130
+python               3.13.16
+platform             Linux-6.6.159+-x86_64-with-glibc2.39
+timestamp_utc        2026-11-05T20:52:04+00:00
+
+==============================================================================
+
+[cell 1] every knob for the whole notebook, so nothing below has a hidden constant in it
+    first 100 docs | chunks 1200/200 | K (5, 10) | pool 50
+    outputs -> /content/hw10_out
+
+[cell 2] install only what this runtime is missing; Colab already ships torch, transformers and datasets
+    installing: chromadb langchain-text-splitters langchain-chroma langchain-huggingface
+    torch 2.11.0+cu130 | datasets 4.8.5 | chromadb 1.5.9 | sentence-transformers 5.7.0
+
+[cell 3] the GPU identity capture step 0 asks for, recorded into the results so the run is traceable
+    device               cuda
+    torch                2.11.0+cu130
+    timestamp_utc        2026-11-05T20:52:04+00:00
+    python               3.13.16
+    platform             Linux-6.6.159+-x86_64-with-glibc2.39
+    name                 Tesla T4
+    memory_total         14912 MiB
+    compute_capability   7.5
+    driver               13.0
+
+[cell 4] stream the first N_DOCS records so only the leading row groups are fetched, not all 3.6 GB
+    Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+    WARNING:huggingface_hub.utils._http:Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+    100 documents streamed in 9.8s
+    article chars : min 3,420 median 26,576 max 193,700 total 3,637,064
+    abstract chars: min 339 median 991 max 18,166
+    newlines anywhere in the 100 articles: 0
+    so there is no paragraph structure to chunk on; sentences are the only structure present
+
+[cell 5] measure the placeholder load first, then normalise: numbered @xmath tokens fragment the
+    placeholder tokens in the corpus:
+      @xmath      38,378
+      @xcite       2,809
+    they occupy 340,357 of 3,637,064 characters = 9.4%
+    distinct @xmath variants: 1,287
+    corpus 3,637,064 -> 3,341,631 characters (8.1% smaller after normalisation)
+    abstracts split into sentences: median 5 per abstract
+    before: additive models @xcite provide an important family of models for semiparametric regression or classification . some reasons for the success of additive models are their increased flexibility when comp
+    after : additive models CITE provide an important family of models for semiparametric regression or classification. some reasons for the success of additive models are their increased flexibility when compare
+
+[cell 6] figure 1: how long the documents are and how much of them was placeholder noise
+      <figure rendered inline>
+
+[cell 7] both splitters get the same size and overlap, so the only difference is sentence awareness
+    fixed      3,377 chunks in 16.51s
+    structure  3,431 chunks in  0.10s
+
+[cell 8] the measurement that proves the two strategies differ where intended and nowhere else
+    fixed      n 3,377 | len mean   1183 median   1200 min  215 max  1200 | over target 0 | per doc  33.8 | ends on a sentence 0.044
+    structure  n 3,431 | len mean   1082 median   1125 min   53 max  1199 | over target 0 | per doc  34.3 | ends on a sentence 0.979
+    chunk counts differ by 1.6%, so the two indexes are nearly the same size,
+    while the share of chunks ending on a sentence boundary differs by 93 points. That is the one variable.
+
+[cell 9] figure 2: the length distributions and the boundary behaviour side by side
+      <figure rendered inline>
+
+[cell 10] the same passage under both strategies, which is what the boundary number looks like in practice
+    STRATEGY 1, fixed-size — note where chunk 1 stops and chunk 2 starts:
+      [chunk 1] ...erentiable and has many nice mathematical properties, but it is only locally lipschitz continuous and therefore regularized kernel based methods based
+                 al kernels only, we refer to CITE. in this paper we address the open question, whether an svm with an additive kernel can provide a substantially bett...
+      [chunk 2] ...d on the special hinge loss function and for special kernels only, we refer to CITE. in this paper we address the open question, whether an svm with a
+                 d by additive kernels for additive models was considered in CITE. in this paper we establish learning rates for these algorithms. let us recall the fr...
+    -----------------------------------------------------------------------------------------------
+    STRATEGY 2, structure-aware — the same region of the same document:
+      [chunk 1] CITE, CITE, CITE, CITE, CITE, CITE and the references therein. of course, the least squares loss function is differentiable and has many nice mathemat
+                 ... although the notation was historically used for such methods based on the special hinge loss function and for special kernels only, we refer to CITE.
+      [chunk 2] in this paper we address the open question, whether an svm with an additive kernel can provide a substantially better learning rate in high dimensions
+                 ...tor machines generated by additive kernels for additive models was considered in CITE. in this paper we establish learning rates for these algorithms.
+
+[cell 11] load the embedding model once; fp16 on GPU roughly halves the encode time at this model size
+    mixedbread-ai/mxbai-embed-large-v1
+      loaded in 16s | dim 1024 | max_seq 512 tokens | dtype torch.float16
+      print(f"  loaded in {time.time()-t0:.0f}s | dim {embedder.get_sentence_embedding_dimension()} "
+    [transformers] Token indices sequence length is longer than the specified maximum sequence length for this model (598 > 512). Running this sequence through the model will result in indexing errors
+    chunk token lengths (sample of 400): median 251, max 766, over the 512-token limit: 10
+    so a 1200-character chunk fits inside the encoder and nothing is silently truncated
+
+[cell 12] embed both corpora; this is the slowest cell in the notebook
+    fixed      3,377 chunks -> (3377, 1024) in     66s (51 chunks/s)
+    structure  3,431 chunks -> (3431, 1024) in     67s (51 chunks/s)
+
+[cell 13] index each strategy in its own persisted collection, batching under the client's 5461 limit
+    fixed      collection 'arxiv-rag-fixed' holds 3,377 vectors (6.1s)
+    structure  collection 'arxiv-rag-structure' holds 3,431 vectors (7.2s)
+    persisted at /content/hw10_out/chroma — 115 MB on disk
+
+[cell 14] compare tuned HNSW and ChromaDB's defaults against brute-force cosine on the real vectors
+    tuned (ef_search 400)    overlap@10 0.995 | overlap@50 0.998 | rank-1 identical 1.00 | 2.7 ms/query
+    chroma defaults          overlap@10 0.995 | overlap@50 0.992 | rank-1 identical 1.00 | 2.2 ms/query
+    At this corpus size the defaults are already essentially exact (overlap@10 0.995 against 0.995 tuned), so HNSW approximation is not
+    contributing to the metrics either way. The gap opens up as the index grows; the tuned settings
+    are kept because they cost +0.5 ms per query.
+
+[cell 15] build both query sets from the same abstract sentence, so hardness is the only difference
+    100 queries from 100 documents (0 abstracts had too few usable sentences)
+      full   mean   181 chars | e.g. this paper gives learning rates for regularized kernel based methods for additive models.
+      short  mean    64 chars | e.g. learning rates regularized kernel additive
+
+[cell 16] passage-level gold: the N_GOLD chunks inside the source document that best match the query
+    fixed      relevant chunks per query — document level  33.8 (recall ceiling at K=5 is 0.15), passage level 3
+    structure  relevant chunks per query — document level  34.3 (recall ceiling at K=5 is 0.15), passage level 3
+    That ceiling is why both are reported: under definition A, Recall@5 cannot exceed about 0.15,
+    and the bound moves with the chunk count, which differs between strategies.
+
+[cell 17] the five metrics, with a self-test on a case whose answers can be worked out by hand
+    metric helper passes its self-tests
+      P@5 on a list with 2 of 5 relevant: 0.4
+      MRR when the first relevant item is 3rd: 0.3333
+
+[cell 18] one retrieval function used by every arm below, so the arms cannot drift apart
+    cross-encoder/ms-marco-MiniLM-L-6-v2 ready on cuda
+
+[cell 19] what the mxbai query prefix is actually worth, since skipping it is the easy mistake
+    query prefix False -> P@5 0.304  MRR 0.625  Recall@5 0.507
+    query prefix True  -> P@5 0.304  MRR 0.659  Recall@5 0.507
+    using the prefix the model documents is worth +0.0 precision points at K=5; it is applied everywhere below
+
+[cell 20] two hand-written queries, shown before and after reranking with the text that came back
+    ====================================================================================================
+    QUERY 1: how do learning rates for kernel based additive models depend on dimension?
+      WITHOUT reranking — top 4 by embedding cosine:
+        1. doc   0  chunk    17  cosine +0.8658
+           we now add some theoretical and numerical comparisons on the goodness of our learning rates with those from the literature. as already mentioned in the introduction, some reasons for the popularity of additive models are flexibili...
+        2. doc   0  chunk     2  cosine +0.8564
+           in this paper we address the open question, whether an svm with an additive kernel can provide a substantially better learning rate in high dimensions than an svm with a general kernel, say a classical gaussian rbf kernel, if the ...
+        3. doc   0  chunk     0  cosine +0.8553
+           additive models CITE provide an important family of models for semiparametric regression or classification. some reasons for the success of additive models are their increased flexibility when compared to linear or generalized lin...
+        4. doc   0  chunk    23  cosine +0.8428
+           4.12), because MATH table [table2] and figures [figure1] to [figure2] give additional information on the limit MATH. of course, higher values of the exponent indicates faster rates of convergence. it is obvious, that an svm based ...
+      WITH reranking — top 4 of the same 50 candidates, reordered by the cross-encoder:
+        1. doc   0  chunk    17  ce +5.5005
+           we now add some theoretical and numerical comparisons on the goodness of our learning rates with those from the literature. as already mentioned in the introduction, some reasons for the popularity of additive models are flexibili...
+        2. doc   0  chunk     2  ce +5.1892
+           in this paper we address the open question, whether an svm with an additive kernel can provide a substantially better learning rate in high dimensions than an svm with a general kernel, say a classical gaussian rbf kernel, if the ...
+        3. doc   0  chunk    23  ce +4.9268
+           4.12), because MATH table [table2] and figures [figure1] to [figure2] give additional information on the limit MATH. of course, higher values of the exponent indicates faster rates of convergence. it is obvious, that an svm based ...
+        4. doc   0  chunk     8  ce +4.6316
+           section [proofsection] contains all the proofs and some results which can be interesting in their own. in this paper we provide some learning rates for the support vector machines generated by additive kernels for additive models ...
+        source documents in the top 4: [np.int64(0), np.int64(0), np.int64(0), np.int64(0)] without -> [np.int64(0), np.int64(0), np.int64(0), np.int64(0)] with reranking
+    ====================================================================================================
+    QUERY 2: what effect does a random phase diffuser have on laser light scintillation?
+      WITHOUT reranking — top 4 by embedding cosine:
+        1. doc   3  chunk    87  cosine +0.8375
+           we have analyzed the effects of a diffuser on scintillations for the case of large - amplitude phase fluctuations. this specific case is very convenient for theoretial analysis because only two parameters are required to describe ...
+        2. doc   3  chunk    71  cosine +0.8222
+           besides that, in some specific cases (see, for example, ref. CITE), the spectral broadening of laser radiation due to the phase diffuser (MATH) may become unacceptably high. the factors mentioned above impose serious restrictions ...
+        3. doc   3  chunk    86  cosine +0.8124
+           hence, four - wave correlations determine the value of scintillation index. the main effect of a phase diffuser on MATH is to destroy correlations between waves exited at different times. (see more explanations in ref. this is ach...
+        4. doc   3  chunk    82  cosine +0.7938
+           [fourteen] with account for the phase factors MATH and averaging over time as shown in eq. [one], we obtain MATH MATH\bigg >, \]] where the notation MATH after sums indicates averaging over different realizations of the atmospheri...
+      WITH reranking — top 4 of the same 50 candidates, reordered by the cross-encoder:
+        1. doc   3  chunk    87  ce +5.3838
+           we have analyzed the effects of a diffuser on scintillations for the case of large - amplitude phase fluctuations. this specific case is very convenient for theoretial analysis because only two parameters are required to describe ...
+        2. doc   3  chunk    86  ce +4.4778
+           hence, four - wave correlations determine the value of scintillation index. the main effect of a phase diffuser on MATH is to destroy correlations between waves exited at different times. (see more explanations in ref. this is ach...
+        3. doc   3  chunk    71  ce +3.9080
+           besides that, in some specific cases (see, for example, ref. CITE), the spectral broadening of laser radiation due to the phase diffuser (MATH) may become unacceptably high. the factors mentioned above impose serious restrictions ...
+        4. doc   3  chunk    69  ce +3.4406
+           studies of laser beams propagating through turbulent atmospheres are important for many applications such as remote sensing, tracking, and long - distance optical communications. howerver, fully coherent laser beams are very sensi...
+        source documents in the top 4: [np.int64(3), np.int64(3), np.int64(3), np.int64(3)] without -> [np.int64(3), np.int64(3), np.int64(3), np.int64(3)] with reranking
+
+[cell 21] the full grid: 2 strategies x 2 query sets x 2 relevance definitions x 2 stages x 2 values of K
+    fixed      full   retrieve   0.6s  rerank   41.3s (  413 ms/query)
+    fixed      short  retrieve   0.5s  rerank   31.2s (  312 ms/query)
+    structure  full   retrieve   0.5s  rerank   35.2s (  352 ms/query)
+    structure  short  retrieve   0.3s  rerank   30.7s (  307 ms/query)
+    strategy   query  relevance  stage     K     P@K     R@K    nR@K     MRR  Succ@K
+    --------------------------------------------------------------------------------
+    fixed      full   doc        base      5   0.872   0.200   0.876   0.959   0.980
+    fixed      full   doc        base     10   0.812   0.346   0.832   0.959   1.000
+    fixed      full   doc        rerank    5   0.882   0.201   0.886   0.978   1.000
+    fixed      full   doc        rerank   10   0.813   0.343   0.834   0.978   1.000
+    fixed      full   passage    base      5   0.344   0.573   0.573   0.712   0.840
+    fixed      full   passage    base     10   0.227   0.757   0.757   0.712   0.930
+    fixed      full   passage    rerank    5   0.416   0.693   0.693   0.845   0.970
+    fixed      full   passage    rerank   10   0.256   0.853   0.853   0.845   1.000
+    fixed      short  doc        base      5   0.736   0.157   0.740   0.861   0.880
+    fixed      short  doc        base     10   0.666   0.265   0.679   0.861   0.910
+    fixed      short  doc        rerank    5   0.786   0.171   0.790   0.923   0.940
+    fixed      short  doc        rerank   10   0.704   0.279   0.720   0.923   0.950
+    fixed      short  passage    base      5   0.284   0.473   0.473   0.611   0.750
+    fixed      short  passage    base     10   0.185   0.617   0.617   0.611   0.810
+    fixed      short  passage    rerank    5   0.396   0.660   0.660   0.820   0.900
+    fixed      short  passage    rerank   10   0.229   0.763   0.763   0.820   0.910
+    structure  full   doc        base      5   0.864   0.201   0.868   0.961   0.990
+    structure  full   doc        base     10   0.818   0.355   0.839   0.961   1.000
+    structure  full   doc        rerank    5   0.880   0.199   0.884   0.973   1.000
+    structure  full   doc        rerank   10   0.810   0.339   0.830   0.973   1.000
+    structure  full   passage    base      5   0.358   0.597   0.597   0.737   0.900
+    structure  full   passage    base     10   0.233   0.777   0.777   0.737   0.960
+    structure  full   passage    rerank    5   0.420   0.700   0.700   0.849   0.960
+    structure  full   passage    rerank   10   0.258   0.860   0.860   0.849   0.990
+    structure  short  doc        base      5   0.726   0.158   0.730   0.859   0.880
+    structure  short  doc        base     10   0.667   0.270   0.681   0.859   0.930
+    structure  short  doc        rerank    5   0.776   0.168   0.780   0.918   0.950
+    structure  short  doc        rerank   10   0.686   0.270   0.701   0.918   0.950
+    structure  short  passage    base      5   0.304   0.507   0.507   0.659   0.800
+    structure  short  passage    base     10   0.195   0.650   0.650   0.659   0.870
+    structure  short  passage    rerank    5   0.400   0.667   0.667   0.841   0.910
+    structure  short  passage    rerank   10   0.234   0.780   0.780   0.841   0.920
+
+[cell 22] the reranker's ceiling: it can only reorder the pool, never reach past it
+    strategy   query  relevance     Succ@50  Succ@10 base  Succ@10 rerank  headroom
+    fixed      full   doc             1.000         1.000           1.000     0.000
+    fixed      full   passage         1.000         0.930           1.000     0.070
+    fixed      short  doc             0.970         0.910           0.950     0.060
+    fixed      short  passage         0.940         0.810           0.910     0.130
+    structure  full   doc             1.000         1.000           1.000     0.000
+    structure  full   passage         1.000         0.960           0.990     0.040
+    structure  short  doc             0.970         0.930           0.950     0.040
+    structure  short  passage         0.940         0.870           0.920     0.070
+    Reranking cannot raise Success@10 above Success@50. Where the gap is small the retriever has
+    already found everything and reranking can only reorder it.
+
+[cell 23] reranking gain across all four difficulty settings, with a paired bootstrap on each difference
+    strategy   query  relevance    K  P@K base   -> rr     dP           95% CI  MRR base   -> rr   dMRR           95% CI
+    fixed      full   doc          5     0.872   0.882   +1.0      [-2.8,+4.6]     0.959   0.978   +2.0      [-1.7,+5.9]
+    fixed      full   doc         10     0.812   0.813   +0.1      [-3.1,+3.1]     0.959   0.978   +2.0      [-1.7,+5.9]
+    fixed      full   passage      5     0.344   0.416   +7.2     [+3.6,+10.6]     0.712   0.845  +13.2     [+7.0,+19.5]
+    fixed      full   passage     10     0.227   0.256   +2.9      [+1.3,+4.5]     0.712   0.845  +13.2     [+7.0,+19.5]
+    fixed      short  doc          5     0.736   0.786   +5.0      [+1.0,+9.0]     0.861   0.923   +6.2     [+0.8,+12.0]
+    fixed      short  doc         10     0.666   0.704   +3.8      [+0.6,+7.0]     0.861   0.923   +6.2     [+0.8,+12.0]
+    fixed      short  passage      5     0.284   0.396  +11.2     [+8.4,+14.2]     0.611   0.820  +20.9    [+13.7,+28.6]
+    fixed      short  passage     10     0.185   0.229   +4.4      [+3.0,+5.8]     0.611   0.820  +20.9    [+13.7,+28.6]
+    structure  full   doc          5     0.864   0.880   +1.6      [-2.0,+5.2]     0.961   0.973   +1.2      [-2.0,+4.4]
+    structure  full   doc         10     0.818   0.810   -0.8      [-4.0,+2.4]     0.961   0.973   +1.2      [-2.0,+4.4]
+    structure  full   passage      5     0.358   0.420   +6.2     [+2.4,+10.0]     0.737   0.849  +11.2     [+4.5,+17.8]
+    structure  full   passage     10     0.233   0.258   +2.5      [+1.2,+3.8]     0.737   0.849  +11.2     [+4.5,+17.8]
+    structure  short  doc          5     0.726   0.776   +5.0      [+0.8,+9.4]     0.859   0.918   +5.9     [+1.3,+11.0]
+    structure  short  doc         10     0.667   0.686   +1.9      [-1.5,+5.3]     0.859   0.918   +5.9     [+1.3,+11.0]
+    structure  short  passage      5     0.304   0.400   +9.6     [+6.6,+12.8]     0.659   0.841  +18.2    [+11.3,+25.4]
+    structure  short  passage     10     0.195   0.234   +3.9      [+2.6,+5.2]     0.659   0.841  +18.2    [+11.3,+25.4]
+    Intervals that exclude zero are differences the query sample supports; the others are noise at this sample size.
+    On the easiest setting (full query, document-level relevance) reranking is worth +1.6 precision points.
+    On the hardest (short query, passage-level relevance) the same reranker is worth +9.6 points and +18.2 MRR points.
+    The reranker did not change. Only the difficulty of the question being asked of it did.
+
+[cell 24] figure 3: reranking gain as a function of how hard the evaluation is
+      <figure rendered inline>
+
+[cell 25] the chunking comparison, read at passage level where |relevant| is equal across strategies.
+    query  relevance  stage     K  fixed P  struct P     dP           95% CI  fixd MRR  strc MRR   dMRR           95% CI
+    full   doc        base      5    0.872     0.864   -0.8      [-3.4,+1.8]     0.959     0.961   +0.3      [-1.8,+2.6]
+    full   doc        base     10    0.812     0.818   +0.6      [-0.9,+2.2]     0.959     0.961   +0.3      [-1.8,+2.6]
+    full   doc        rerank    5    0.882     0.880   -0.2      [-2.0,+1.6]     0.978     0.973   -0.5      [-2.3,+1.2]
+    full   doc        rerank   10    0.813     0.810   -0.3      [-1.7,+1.1]     0.978     0.973   -0.5      [-2.3,+1.2]
+    full   passage    base      5    0.344     0.358   +1.4      [-2.2,+5.0]     0.712     0.737   +2.5      [-3.9,+9.0]
+    full   passage    base     10    0.227     0.233   +0.6      [-0.8,+2.1]     0.712     0.737   +2.5      [-3.9,+9.0]
+    full   passage    rerank    5    0.416     0.420   +0.4      [-2.6,+3.4]     0.845     0.849   +0.5      [-4.5,+5.3]
+    full   passage    rerank   10    0.256     0.258   +0.2      [-0.8,+1.2]     0.845     0.849   +0.5      [-4.5,+5.3]
+    short  doc        base      5    0.736     0.726   -1.0      [-3.4,+1.6]     0.861     0.859   -0.2      [-3.9,+3.5]
+    short  doc        base     10    0.666     0.667   +0.1      [-1.8,+2.2]     0.861     0.859   -0.2      [-3.9,+3.5]
+    short  doc        rerank    5    0.786     0.776   -1.0      [-3.4,+1.2]     0.923     0.918   -0.5      [-3.2,+2.3]
+    short  doc        rerank   10    0.704     0.686   -1.8      [-3.6,+0.0]     0.923     0.918   -0.5      [-3.2,+2.3]
+    short  passage    base      5    0.284     0.304   +2.0      [-0.8,+4.8]     0.611     0.659   +4.8     [-1.6,+11.2]
+    short  passage    base     10    0.185     0.195   +1.0      [-0.3,+2.2]     0.611     0.659   +4.8     [-1.6,+11.2]
+    short  passage    rerank    5    0.396     0.400   +0.4      [-2.4,+3.2]     0.820     0.841   +2.2      [-2.2,+6.7]
+    short  passage    rerank   10    0.229     0.234   +0.5      [-0.6,+1.7]     0.820     0.841   +2.2      [-2.2,+6.7]
+    At passage level, 0 of 4 precision differences and 0 of 4 MRR differences have intervals excluding zero.
+    This is the smallest of the three effects, and the intervals are the reason to say so rather than quote a point estimate.
+
+[cell 26] why MRR moves while precision does not: where the first relevant chunk lands
+      <figure rendered inline>
+
+[cell 27] TF-IDF over the 100 abstracts picks a genuine technical term per document for the partial case
+    TF-IDF topic term per document, first 12: kernel, decay, bifurcation, scintillations, predictions, periodically, monopole, strengthening, recognition, planets, configurations, branching
+    distinct terms across 100 documents: 98
+    memory rewriting passes its self-tests
+
+[cell 28] three follow-up kinds over the same 100 conversations, each with its own correct document
+    elliptical  100 conversations | turn 2 e.g. what are its main limitations?
+    partial     100 conversations | turn 2 e.g. what about the kernel part of it?
+    shift       100 conversations | turn 2 e.g. the expression is based on a recently proposed formulation of the v - parameter for a pc
+
+[cell 29] the memory comparison, one variable: whether turn 1 is prepended to the retrieval query
+    follow-up   memory     K     P@K     R@K     MRR  Succ@K   n
+    elliptical  none       5   0.000   0.000   0.002   0.000   100
+    elliptical  none      10   0.001   0.003   0.002   0.010   100
+    elliptical  memory     5   0.208   0.347   0.451   0.680   100
+    elliptical  memory    10   0.167   0.557   0.451   0.850   100
+    partial     none       5   0.068   0.113   0.160   0.250   100
+    partial     none      10   0.059   0.197   0.160   0.410   100
+    partial     memory     5   0.238   0.397   0.513   0.750   100
+    partial     memory    10   0.176   0.587   0.513   0.890   100
+    shift       none       5   0.358   0.597   0.737   0.900   100
+    shift       none      10   0.233   0.777   0.737   0.960   100
+    shift       memory     5   0.116   0.193   0.246   0.310   100
+    shift       memory    10   0.090   0.300   0.246   0.440   100
+    follow-up       dP@5            95% CI    dMRR            95% CI  dSucc@5
+    elliptical     +20.8     [+17.2,+24.6]   +44.9     [+37.8,+52.4]    +68.0
+    partial        +17.0     [+12.8,+21.2]   +35.2     [+27.3,+43.1]    +50.0
+    shift          -24.2     [-28.4,-20.2]   -49.1     [-57.5,-40.8]    -59.0
+    The first two intervals sit far above zero and the third far below it. The mechanism is identical in all three;
+    only whether the stored turn is still on topic changes.
+
+[cell 30] figure 5: memory helps and memory hurts, in the same picture
+      <figure rendered inline>
+
+[cell 31] a single two-turn conversation, retrieved both ways, with the second turn depending on the first
+    TURN 1 (user): additive models play an important role in semiparametric statistics.
+    TURN 2 (user): what are its main limitations?
+    the correct source document for both turns is doc 0
+    ====================================================================================================
+    turn 2 alone, no memory
+      query sent to the retriever: what are its main limitations?
+      source documents of the top 5: [77, 77, 47, 85, 65]   correct doc present: False
+      top chunk: _ end example. _ we finally note that all valuation congruences considered in this paper can be used as a basis for systematic analysis of the kind of _ side effects _ that may occur upon the evaluation of short - circuited connectives as i...
+    ====================================================================================================
+    turn 2 rewritten with memory
+      query sent to the retriever: additive models play an important role in semiparametric statistics. what are its main limitations?
+      source documents of the top 5: [0, 0, 0, 0, 0]   correct doc present: True
+      top chunk: additive models CITE provide an important family of models for semiparametric regression or classification. some reasons for the success of additive models are their increased flexibility when compared to linear or generalized linear models...
+
+[cell 33] a small local generator so the two turns produce real answers rather than just rankings
+    Qwen/Qwen2.5-0.5B-Instruct loaded in 4s (494M parameters)
+    ====================================================================================================
+    WITHOUT memory — retrieved from documents [77, 77, 47] (correct is 0)
+    its main limitation is that it cannot estimate the parametric uncertainty in the same way as
+    above, but with MATH gev, we get MATH at MATH. varying in addition MATH.5 gev gives MATH. adding a
+    10% measurement error on MATH in quadrature, we end up with MATH (MATH) without (with) the effect
+    of MATH, shown as error bars in b. in a three-dimensional plot, MATH has a bell-like shape in the
+    MATHMATH plane, with contours of constant MATH being ellipses in this plane. if MATH is not known,
+    a measurement of MATH may therefore be useful to put
+    ====================================================================================================
+    WITH memory — retrieved from documents [0, 0, 0] (correct is 0)
+    its increase interpretability
+
+[cell 34] collect every measured number into results.json and a metrics table for the write-up
+    # HW10 measured summary
+    device: Tesla T4, torch 2.11.0+cu130, run 2026-11-05T20:52:04+00:00
+    embedding mixedbread-ai/mxbai-embed-large-v1 | reranker cross-encoder/ms-marco-MiniLM-L-6-v2
+    | quantity | value |
+    |---|---|
+    | documents | 100 from ccdv/arxiv-summarization (document, train) |
+    | corpus characters | 3,637,064 |
+    | placeholder share of corpus | 9.4% |
+    | distinct @xmath tokens | 1,287 |
+    | chunks, fixed / structure | 3,377 / 3,431 |
+    | ends on a sentence boundary | 0.044 / 0.979 |
+    | embedding time, fixed / structure | 66s / 67s |
+    | vector store | chromadb, 115 MB on disk |
+    | index fidelity, tuned vs exact cosine | overlap@10 0.995, rank-1 1.00 |
+    | index fidelity, chroma defaults | overlap@10 0.995, rank-1 1.00 |
+    | queries | 100 |
+    | full query, doc relevance, P@5 base -> rerank | 0.864 -> 0.880 (+1.6 pts) |
+    | full query, doc relevance, MRR base -> rerank | 0.961 -> 0.973 (+1.2 pts) |
+    | full query, passage relevance, P@5 base -> rerank | 0.358 -> 0.420 (+6.2 pts) |
+    | full query, passage relevance, MRR base -> rerank | 0.737 -> 0.849 (+11.2 pts) |
+    | short query, doc relevance, P@5 base -> rerank | 0.726 -> 0.776 (+5.0 pts) |
+    | short query, doc relevance, MRR base -> rerank | 0.859 -> 0.918 (+5.9 pts) |
+    | short query, passage relevance, P@5 base -> rerank | 0.304 -> 0.400 (+9.6 pts) |
+    | short query, passage relevance, MRR base -> rerank | 0.659 -> 0.841 (+18.2 pts) |
+    | chunking, full query, structure - fixed | dP@5 +1.4 pts 95% CI [-2.2, +5.0], dMRR +2.5 pts 95% CI [-3.9, +9.0] |
+    | chunking, short query, structure - fixed | dP@5 +2.0 pts 95% CI [-0.8, +4.8], dMRR +4.8 pts 95% CI [-1.6, +11.2] |
+    | memory, elliptical follow-up | P@5 0.000 -> 0.208 (+20.8 pts, 95% CI [+17.2, +24.6]) |
+    | memory, partial follow-up | P@5 0.068 -> 0.238 (+17.0 pts, 95% CI [+12.8, +21.2]) |
+    | memory, shift follow-up | P@5 0.358 -> 0.116 (-24.2 pts, 95% CI [-28.4, -20.2]) |
+    wrote results.json (33 KB) and METRICS_fragment.md
+
+[cell 35] bundle everything the notebook generated into one archive to download
+    /content/hw10_out/hw10_submission_9015.zip  (0.26 MB, 7 entries)
+      METRICS_fragment.md
+      figure_1.png
+      figure_2.png
+      figure_3.png
+      figure_4.png
+      figure_5.png
+      results.json
+    sha256 d13d72687bbedeb3dfc96bedd2ed707d
+    Chroma directory is 162 MB and is excluded; set INCLUDE_VECTOR_DB = True to add it.
+    Still to do by hand: File > Download > Download .ipynb, then commit the notebook,
+    the archive contents, METRICS.md, RUN_LOG.txt and AI_USE.md, and tag hw10.
+
