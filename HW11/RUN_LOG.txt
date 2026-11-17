@@ -1,0 +1,296 @@
+HW11 - run log
+==============================================================================
+
+Transcribed from the stream outputs of the committed notebook, in execution order.
+Progress bars and download counters are dropped. Everything else is verbatim, including
+the warnings the run produced.
+
+device               cuda
+name                 Tesla T4
+memory_total         14912 MiB
+torch                2.14.1+cu130
+transformers         5.22.1
+python               3.13.16
+platform             Linux-6.6.159+-x86_64-with-glibc2.39
+timestamp_utc        2026-11-17T02:07:08+00:00
+
+==============================================================================
+
+[cell 1] every knob for the whole notebook, so nothing below has a hidden constant in it
+    openai/clip-vit-base-patch32 | 1000 images per class | caption 'a photo of a dog'
+    outputs -> /content/hw11_out
+
+[cell 2] install only what this runtime is missing; Colab already ships torch, torchvision and transformers
+    all packages already present
+    torch 2.14.1+cu130 | torchvision 0.29.1+cu130 | transformers 5.22.1
+
+[cell 3] the device identity capture step 0 asks for, recorded into the results so the run is traceable
+    device           cuda
+    torch            2.14.1+cu130
+    transformers     5.22.1
+    timestamp_utc    2026-11-17T02:07:08+00:00
+    python           3.13.16
+    platform         Linux-6.6.159+-x86_64-with-glibc2.39
+    name             Tesla T4
+    memory_total     14912 MiB
+    compute_capability 7.5
+
+[cell 4] load the model and its processor once; everything downstream reuses these
+    Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+    WARNING:huggingface_hub.utils._http:Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+    openai/clip-vit-base-patch32 loaded in 13s on cuda
+      parameters        151.3 M
+      projection dim    512
+      logit scale       100.0
+      expects images at 224x224
+
+[cell 5] load the test split and check the brief's floor of 100 images per class holds
+    [1;30;43mStreaming output truncated to the last 5000 lines.[0m
+    CIFAR-10 test split: 10000 images, 10 classes, ready in 328s
+    using 10000 of them
+     index  class         images
+         0  airplane        1000
+         1  automobile      1000
+         2  bird            1000
+         3  cat             1000
+         4  deer            1000
+         5  dog             1000
+         6  frog            1000
+         7  horse           1000
+         8  ship            1000
+         9  truck           1000
+    images are RGB 32x32 PIL, upsampled 7x to reach CLIP's 224x224
+
+[cell 6] figure 1: what the raw inputs actually look like, one row per class
+    <figure rendered inline>
+
+[cell 7] what the processor does to one image, before any model is involved
+    PIL input            RGB 32x32
+    processor output     (1, 3, 224, 224) torch.float32
+      value range        -1.272 .. +1.876
+      per-channel mean   [0.428 0.507 0.82 ]
+    CLIP's own normalisation constants, not ImageNet's:
+      image_mean         [0.4815 0.4578 0.4082]
+      image_std          [0.2686 0.2613 0.2758]
+      resample / crop    bicubic to 224, centre crop 224
+
+[cell 8] embed every image; this is the slowest cell in the notebook
+           0/10000       2s
+        2560/10000      13s
+        5120/10000      24s
+        7680/10000      36s
+    embedded 10000 images in 46s (218 img/s) -> (10000, 512)
+    raw embedding norms: mean 11.401  sd 0.439  min 9.525  max 13.490
+    Those norms are not 1 and they are not even constant, which is the whole reason the
+    next two cells exist.
+
+[cell 9] prove the manual path is right: normalised cosine times the logit scale must equal CLIP's own logits
+    CLIP's logits_per_image : [24.033 21.591 23.512 19.124 17.198 18.901 19.366 20.267 20.464 19.166]
+    my normalised cosine x 100 : [24.033 21.591 23.512 19.124 17.198 18.901 19.366 20.267 20.464 19.166]
+    largest disagreement: 3.81e-06   same winner: True
+    So the embeddings below are the same quantity the model uses internally, not an
+    approximation of it.
+
+[cell 10] what skipping the normalisation step actually costs, and why it fails the way it does
+    class         text norm  predicted by cosine  predicted by raw dot
+    airplane          9.764                  948                   803
+    automobile       10.455                 1111                  1317
+    bird             10.309                 1093                  1176
+    cat              10.476                 1050                  1002
+    deer              9.524                  819                   504
+    dog              10.702                 1040                  1638
+    frog              9.682                  797                   460
+    horse            10.325                 1201                  1273
+    ship             10.479                 1011                  1091
+    truck            10.010                  930                   736
+    accuracy with cosine (normalised) : 88.80%
+    accuracy with raw dot product     : 79.98%
+    predictions that change           : 12.6%
+    The caption for 'dog' has the longest text embedding, and the raw dot product
+    over-predicts it. Length is standing in for similarity, which is exactly the
+    failure normalising prevents.
+
+[cell 11] the caption, scored against every image in the corpus
+    caption: 'a photo of a dog'   (its own class is 'dog', index 5)
+    similarity across all 10000 images:
+      min 0.1366   max 0.2981   mean 0.2200   sd 0.0243
+      dog images   mean 0.2602
+      everything else  mean 0.2156
+      separation       0.0446
+    The whole range is 0.161 wide and nothing comes close to 1.0.
+    The highest-scoring image in ten thousand scores 0.2981.
+
+[cell 12] the same similarity scores grouped by class, sorted by how well the caption matches each
+    class            mean      sd     min     max       
+    dog            0.2602  0.0121  0.1938  0.2981  <- the caption's own class
+    cat            0.2395  0.0138  0.1758  0.2787
+    deer           0.2334  0.0138  0.1876  0.2940
+    frog           0.2291  0.0130  0.1798  0.2716
+    bird           0.2258  0.0131  0.1914  0.2751
+    horse          0.2197  0.0140  0.1730  0.2780
+    airplane       0.2033  0.0138  0.1366  0.2552
+    automobile     0.2000  0.0115  0.1460  0.2493
+    truck          0.1955  0.0108  0.1642  0.2349
+    ship           0.1941  0.0130  0.1524  0.2439
+    The top 6 classes by mean similarity are all animals.
+    The caption names one specific animal, but the ordering below it still tracks semantic
+    distance rather than collapsing to 'dog or not dog'.
+
+[cell 13] figure 2: the per-class similarity distributions, which is where the overlap becomes visible
+    <figure rendered inline>
+
+[cell 14] figure 3: the images displayed alongside their computed similarity scores, as the brief asks
+    <figure rendered inline>
+    The bottom row is worth a second look: the least similar images to 'a photo of a dog'
+    are vehicles and ships, not cats. The ordering is semantic, not arbitrary.
+
+[cell 15] the modality gap: how similar things are *within* each modality, for comparison
+    image vs image, random pairs      +0.7581
+    image vs image, same class        +0.8323
+    caption vs caption                +0.8522
+    image vs caption, all pairs       +0.2112
+    image vs caption, correct pair    +0.2601
+    cosine between the two centroids  +0.2607
+    So two unrelated images agree more (0.76) than an image and its own correct
+    caption do (0.26). Images and captions sit in separate cones of the space, and
+    the gap is a property of how CLIP was trained, not of these particular images. The
+    consequence for part 1 is that 0.26 is close to the best achievable, so the
+    absolute similarity is uninformative and only the ranking should be trusted.
+
+[cell 16] ranking quality for the main caption and four others, so the result is not one lucky caption
+    caption                           sep   P@10   P@50  P@100  1st wrong  thresh  always-no
+    ----------------------------------------------------------------------------------------
+    a photo of a dog               0.0446   0.90   0.90   0.91          2   95.2%      90.0%
+    a photo of a ship              0.0516   1.00   1.00   1.00        182   97.4%      90.0%
+    a photo of a frog              0.0583   1.00   1.00   1.00        226   95.5%      90.0%
+    a photo of an automobile       0.0453   1.00   1.00   0.98         66   96.7%      90.0%
+    a photo of a deer              0.0646   1.00   0.96   0.96         19   96.2%      90.0%
+    Ranking is strong: P@100 of 0.91 for 'a photo of a dog'.
+    Thresholding is not: the best single cut-off reaches 95.2% against a 90.0%
+    baseline that answers 'no' every time. Same scores, two very different conclusions,
+    depending on whether you use them as an ordering or as a measurement.
+
+[cell 17] figure 4: ranking works, thresholding barely does
+    <figure rendered inline>
+
+[cell 18] predict every image's class from the ten captions, with no training of any kind
+    prompt template : 'a photo of a {}'
+    captions        : 'a photo of a airplane' ... 'a photo of a truck'
+    overall zero-shot accuracy: 88.80%  (8880/10000)
+    chance would be 10%, and this model never saw a CIFAR-10 label.
+    classification itself took 4 ms for 10000 images, because it is one matrix product.
+
+[cell 19] per-class accuracy, which the brief asks for explicitly
+    class         accuracy  precision      n   most often mistaken for
+    airplane         90.1%      95.0%   1000   bird (51)
+    automobile       97.6%      87.8%   1000   truck (18)
+    bird             88.8%      81.2%   1000   horse (36)
+    cat              86.0%      81.9%   1000   dog (79)
+    deer             76.5%      93.4%   1000   horse (154)
+    dog              88.4%      85.0%   1000   cat (69)
+    frog             77.4%      97.1%   1000   cat (79)
+    horse            97.6%      81.3%   1000   dog (8)
+    ship             95.5%      94.5%   1000   airplane (25)
+    truck            90.1%      96.9%   1000   automobile (89)
+    best  automobile 97.6%
+    worst deer       76.5%
+    spread 21.1 points, so the single headline accuracy of 88.8% hides a lot.
+
+[cell 20] figure 5: the confusion matrix the brief asks for, in counts and row-normalised
+    <figure rendered inline>
+
+[cell 21] figure 6: per-class accuracy and the confusions big enough to matter
+    <figure rendered inline>
+
+[cell 22] the same ten classes in nine different sentences, plus the average of all nine
+    template                              accuracy
+    itap of a {}                            89.73%
+    a pixelated photo of a {}               89.61%
+    a low-resolution photo of a {}          89.07%
+    an image of a {}                        89.06%
+    a photo of the {}                       88.86%
+    a photo of a {}                         88.80%
+    a blurry photo of a {}                  87.85%
+    {}                                      87.39%
+    a close-up photo of a {}                86.92%
+    --- ensemble of all 9 ---               89.71%
+    spread from worst to best wording: 2.81 points
+    bare class names score 87.39%, a sentence gets 89.73% at best.
+    Two results I had predicted the other way round. Describing the images as blurry
+    scores 87.85%, below the plain 88.80%, even though 32x32 images really are
+    blurry - the wording has to match CLIP's training captions, not the data.
+    And averaging all nine prompts (89.71%) does not beat the best single one
+    (89.73%), so ensembling is not free accuracy at this scale.
+
+[cell 23] figure 7: the mistakes it was most confident about, which is where the real errors live
+    <figure rendered inline>
+    mean confidence when right : 86.6%
+    mean confidence when wrong : 53.4%
+    errors it was over 90% sure about: 66 of 1120
+    Confidence does separate right from wrong on average, which means the softmax carries
+    some signal - but it is not calibrated, and the gap is far smaller than the accuracy
+    difference would suggest.
+
+[cell 24] is 32x32 the limit? degrade it further and see how fast accuracy falls
+    effective input  32x32  -> accuracy  88.85%  (2000 images)
+    effective input  16x16  -> accuracy  66.20%  (2000 images)
+    effective input   8x8   -> accuracy  31.45%  (2000 images)
+    <figure rendered inline>
+    Halving the side length from 32 to 16 costs 22.6 points, so detail is
+    plainly what the model is using. CIFAR-10 sits on the steep part of that curve, which is
+    the honest explanation for why zero-shot stops in the high eighties here rather than the
+    high nineties CLIP reaches on higher-resolution benchmarks.
+
+[cell 25] collect every measured number into results.json and a metrics table for the write-up
+    # HW11 measured summary
+    device: Tesla T4, torch 2.14.1+cu130, transformers 5.22.1, run 2026-11-17T02:07:08+00:00
+    model: openai/clip-vit-base-patch32
+    | quantity | value |
+    |---|---|
+    | images | 10,000 from CIFAR-10 test split |
+    | per class | 1000 (brief requires >= 100) |
+    | embedding dim | 512 |
+    | embedding time | 46s (218 img/s) |
+    | my cosine vs CLIP's logits | max difference 3.8e-06 |
+    | caption | `a photo of a dog` |
+    | caption similarity range | 0.1366 .. 0.2981 |
+    | in-class vs out-of-class mean | 0.2602 vs 0.2156 |
+    | precision@100 for the caption | 0.91 |
+    | best single threshold vs always-no | 95.2% vs 90.0% |
+    | image-image cosine (random pairs) | 0.7581 |
+    | image-text cosine (correct pair) | 0.2601 |
+    | **zero-shot accuracy** | **88.80%** |
+    | accuracy without normalising | 79.98% (+8.82 points) |
+    | prompt spread, worst to best | 2.81 points |
+    | prompt ensemble | 89.71% |
+    | per-class accuracy, airplane | 90.1% (most confused with bird, 51) |
+    | per-class accuracy, automobile | 97.6% (most confused with truck, 18) |
+    | per-class accuracy, bird | 88.8% (most confused with horse, 36) |
+    | per-class accuracy, cat | 86.0% (most confused with dog, 79) |
+    | per-class accuracy, deer | 76.5% (most confused with horse, 154) |
+    | per-class accuracy, dog | 88.4% (most confused with cat, 69) |
+    | per-class accuracy, frog | 77.4% (most confused with cat, 79) |
+    | per-class accuracy, horse | 97.6% (most confused with dog, 8) |
+    | per-class accuracy, ship | 95.5% (most confused with airplane, 25) |
+    | per-class accuracy, truck | 90.1% (most confused with automobile, 89) |
+    | accuracy at 8x8 effective | 31.45% |
+    | accuracy at 16x16 effective | 66.20% |
+    | accuracy at 32x32 effective | 88.85% |
+    wrote results.json (11 KB) and METRICS_fragment.md
+
+[cell 26] bundle everything the notebook generated into one archive to download
+    /content/hw11_out/hw11_submission_9015.zip  (0.83 MB, 10 entries)
+      METRICS_fragment.md
+      figure_1.png
+      figure_2.png
+      figure_3.png
+      figure_4.png
+      figure_5.png
+      figure_6.png
+      figure_7.png
+      figure_8.png
+      results.json
+    sha256 (first 32 of 64 hex chars) 39c3746128a4000d64e1bf3022fe15f7
+    Still to do by hand: File > Download > Download .ipynb, then commit the notebook,
+    the archive contents, METRICS.md, RUN_LOG.txt and AI_USE.md, and tag hw11.
+

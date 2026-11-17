@@ -2,7 +2,9 @@
 
 CLIP. Part 1 scores a single caption against ten thousand images and ranks them. Part 2 turns the
 ten CIFAR-10 class names into captions and classifies every image without training anything,
-then reports per-class accuracy and a confusion matrix.
+then reports per-class accuracy and a confusion matrix. The committed run reaches 88.80% on all
+10,000 test images with no training at all, and the measurements that explain that number are in
+`METRICS.md`.
 
 Shriram Dundigalla · SJSU ID 019099015
 
@@ -31,7 +33,7 @@ there is no hyperparameter to select without training.
 `Runtime > Change runtime type > T4 GPU`, then `Runtime > Run all`. Nothing else. There is no API
 key, no Drive mount, no manual upload, and no cell that waits on input. The whole notebook is a
 few minutes, and the only slow parts are downloading CIFAR-10 and the single embedding pass over
-ten thousand images.
+ten thousand images. On the T4 the committed run embedded all 10,000 in 46 seconds.
 
 It runs on CPU too, correctly, but the embedding pass goes from under a minute to roughly fifteen,
 so the notebook detects the absence of a GPU and says so rather than letting you find out.
@@ -71,7 +73,7 @@ course demo uses and what makes the softmax look confident. I report raw cosine,
 what "similarity between a caption and an image" means and because the temperature is a display
 choice rather than part of the comparison. To show the two are the same quantity, section 3 builds
 the cosine by hand from normalised embeddings, multiplies by 100, and asserts it matches CLIP's own
-`logits_per_image`. It does, to about 6e-06.
+`logits_per_image`. It does, to 3.8e-06, which is float32 noise.
 
 ## The three results I did not expect
 
