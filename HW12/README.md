@@ -5,6 +5,16 @@ Two kinds of model compression, measured separately. Part 1 quantizes a language
 AG News into a DistilBERT student, sweeps the temperature and the loss weighting, and asks
 where the compression hurts.
 
+The committed run was made on a Tesla T4 in about an hour and forty minutes. Three of its
+results are worth knowing before reading anything else, and all three are in `METRICS.md` with
+the tests behind them. Quantization shrank the model 2.18 times rather than the four times the
+bit widths suggest, because the fp16 embedding table is 26% of this model's parameters and GPTQ
+does not touch it, and it made generation 2.6 times *slower* rather than faster. The temperature
+sweep is flat: no two of the four temperatures are distinguishable, and changing only the random
+seed moves accuracy further than the whole sweep spans. And distillation itself bought nothing
+measurable — a student trained on labels alone, with no teacher, matched the best distilled
+student to within 0.02 points.
+
 Shriram Dundigalla · SJSU ID 019099015
 
 Personal parameters (section 0.1): SID4 = 9015, SEED = 9015, SLICE = 15, HP_ID = 3, CLS_A = 5,
@@ -89,7 +99,7 @@ no way to say whether distillation helped: a student trained on labels alone, wi
 all, is the thing the distilled student has to beat, and the notebook trains one and compares
 them with McNemar.
 
-## Verification before the first Colab run
+## Verification, before and after the Colab run
 
 Every code cell was executed locally in one namespace, in order, at `SMOKE = True`: 34 cells,
 0 failures. The harness finds cells by their leading comment and asserts the match is unique,
@@ -119,3 +129,22 @@ inside its own noise, which is what added the seed replicate and the McNemar tes
 configuration exactly, which turned out to be a free determinism check: in the dry run the two
 agreed to 0.0000 points, confirming that a fixed seed reproduces a training run bit for bit and
 that any difference the sweeps report is caused by the hyperparameter rather than the shuffle.
+
+## What changed after the run
+
+Two claims in the written interpretation were drafted before the run and contradicted by it, and
+both are corrected in the notebook with the mechanism stated rather than just the number
+replaced. The first predicted that 4-bit quantization would shrink the model on disk by close to
+four times and blamed the shortfall on group scales and zero points; it is 2.18 times, and the
+cause is the unquantized embedding table, which is 311 MB on its own. The second was the implicit
+reading of Part 2 — that distillation produced a student matching its teacher at 61% of the size.
+The student does match its teacher, to a McNemar p-value of 0.43, but the cross-entropy-only
+control shows the teacher's soft labels contributed 0.02 points of that, so the credit belongs to
+DistilBERT's architecture rather than to distillation. Both corrections are recorded in
+`AI_USE.md` as well, since the second one is the more instructive failure: nothing crashed, no
+number was wrong, and only a control run distinguishes a correct measurement from the causal
+claim it does not license.
+
+One cosmetic repair: the loss-weighting sweep cell lost its leading comment when the notebook was
+pasted into Colab. It was restored from the committed scaffold, asserting first that every output
+and execution count stayed byte-identical.

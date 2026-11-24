@@ -1,0 +1,320 @@
+HW12 - run log
+==============================================================================
+
+Transcribed from the stream outputs of the committed notebook, in execution order.
+Progress bars, download counters and library warnings are dropped. Everything else is
+verbatim, including the training logs.
+
+device               cuda
+name                 Tesla T4
+memory_total_gb      15.64
+capability           7.5
+torch                2.14.1+cu130
+transformers         5.22.1
+gptqmodel            7.10.0
+python               3.13.16
+platform             Linux-6.6.159+-x86_64-with-glibc2.39
+timestamp_utc        2026-11-24T19:29:00+00:00
+
+==============================================================================
+
+[cell 3] every knob for the whole notebook, so nothing below has a hidden constant in it
+    Qwen/Qwen3-0.6B @ c1899de289a0 | distilbert-base-uncased student | train 120000 | smoke False
+
+[cell 4] installs, pinned: the current gptqmodel refuses torch 2.14 but 7.10.0 requires exactly it
+    installing: gptqmodel==7.10.0 optimum --no-build-isolation
+    INFO  LogBar: headless/CI mode; progress animations disabled.                   
+    WARN  Python GIL is enabled: Multi-gpu quant acceleration for MoE models is sub-optimal and multi-core accelerated cpu packing is also disabled. We recommend Python >= 3.13.3t with Pytorch > 2.8 for mult-gpu quantization and multi-cpu packing with env `PYTHON_GIL=0`.
+    INFO  ENV: Auto setting PYTORCH_ALLOC_CONF='expandable_segments:True,max_split_size_mb:256,garbage_collection_threshold:0.7' for memory saving.
+    W1124 19:28:57.644000 406 torch/utils/_pytree.py:630] <enum 'KernelPreference'> is an Enum subclass and is now natively supported by torch.compile as an opaque value type. Calling register_constant() on Enum subclasses is deprecated and will be an error in a future release.
+    W1124 19:28:57.685000 406 torch/utils/_pytree.py:630] <enum 'ScaleCalculationMode'> is an Enum subclass and is now natively supported by torch.compile as an opaque value type. Calling register_constant() on Enum subclasses is deprecated and will be an error in a future release.
+    INFO  ENV: Auto setting CUDA_DEVICE_ORDER=PCI_BUS_ID for correctness.           
+    INFO    ┌─────────────┐    ┌────────────────────────┐    ┌────────────┐    ┌─────────┐ │ GPT-QModel  │ -> │ ▓▓▓▓▓▓▓▓▓▓▓▓ 16bit     │ -> │ ▒▒▒▒ 8bit  │ -> │ ░░ 4bit │ └─────────────┘    └────────────────────────┘    └────────────┘    └─────────┘ GPT-QModel   : 7.10.0 Transformers : 5.22.1 Torch        : 2.14.1+cu130 Triton       : 3.8.0
+    torch 2.14.1+cu130 | transformers 5.22.1 | gptqmodel 7.10.0
+
+[cell 5] record the hardware, because every latency and memory number below is only true of it
+    device           cuda
+    torch            2.14.1+cu130
+    transformers     5.22.1
+    gptqmodel        7.10.0
+    python           3.13.16
+    platform         Linux-6.6.159+-x86_64-with-glibc2.39
+    timestamp_utc    2026-11-24T19:29:00+00:00
+    name             Tesla T4
+    memory_total_gb  15.64
+    capability       7.5
+
+[cell 6] helpers used by both parts: peak memory, directory size on disk, and a latency summary
+    helpers ready
+
+[cell 7] load the base model at the pinned revision and record exactly what was loaded
+    Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+    WARNING:huggingface_hub.utils._http:Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+    model_id       Qwen/Qwen3-0.6B
+    revision       c1899de289a04d12100db370d81485cdf75e47ca
+    architecture   Qwen3ForCausalLM
+    params         596049920
+    dtype          torch.float16
+    hidden         1024
+    layers         28
+    vocab          151936
+    max_pos        40960
+    load_peak_gb   1.192
+
+[cell 8] Wikitext2: the train split calibrates the quantizer, the test split scores both models
+    config                   ['Salesforce/wikitext', 'wikitext-2-raw-v1']
+    train_rows               36718
+    test_rows                4358
+    calibration_rows         128
+    calibration_max_tokens   512
+    test_tokens              298938
+    ppl_window               2048
+    ppl_windows              145
+
+[cell 9] perplexity over non-overlapping windows, and the same function is used for both models
+    base model on Wikitext2 test:
+       eval_loss        3.0473
+       perplexity       21.058
+       tokens_scored    298792
+       eval_seconds     39.0
+       peak_gb          4.551
+
+[cell 10] latency the way a user would feel it: one prompt, greedy, 64 new tokens, repeated
+    base: p50 2828.14 ms, p95 3965.19 ms for 64 tokens (44.19 ms/token), peak 1.21 GB
+
+[cell 11] write the base model to disk so its size is measured the same way as the quantized one
+    base model on disk: 1203.6 MB in /content/hw12_out/base_llm
+
+[cell 12] quantize to 4-bit GPTQ, calibrating on Wikitext2 train rows only
+    INFO  GPTQ block update: compiling torch.ops JIT extension in `/root/.cache/gptqmodel/torch_extensions/gptq_block/509937c07a6257a6`.
+    INFO  GPTQ block update: torch.ops JIT extension ready in 46s.                  
+    INFO  ExLlamaV2 GPTQ: compiling torch.ops JIT extension in `/root/.cache/gptqmodel/torch_extensions/exllamav2/03ee48be9d2bbc22`.
+    INFO  ExLlamaV2 GPTQ: torch.ops JIT extension ready in 101s (estimated ~35s, +66s).
+    INFO  Packing Kernel: Auto-selection: adding candidate `TritonV2Linear`         
+    INFO  Kernel: selected -> `TritonV2Linear`.                                     
+    INFO  Extension load requested for `pack_block_cpu`: pack_block_cpu             
+    INFO  pack_block_cpu: compiling torch.ops JIT extension in `/root/.cache/gptqmodel/torch_extensions/pack_block_cpu/580832ec415c1d4e`.
+    INFO  pack_block_cpu: torch.ops JIT extension ready in 33s (estimated ~31s, +2.1s).
+    INFO  Extension load finished successfully: pack_block_cpu                      
+    INFO  Optimize: `TritonV2Linear` compilation triggered.                         
+    INFO  gc.collect() reclaimed 126 objects in 0.462s                              
+    quantized in 4.5 min, peak 1.667 GB
+
+[cell 13] confirm the weights really are packed 4-bit rather than silently still fp16
+    linear module classes after quantization: {'TritonV2Linear': 196, 'Linear': 1}
+    a packed tensor: ('model.layers.0.self_attn.k_proj.qweight', ((128, 1024), 'torch.int32'))
+
+[cell 14] same quality metric, same window, same test tokens as the base model
+    quantized perplexity 22.494 vs base 21.058  (+1.436, +6.82%)
+
+[cell 15] latency and size for the quantized model, measured exactly as before
+    quantized: p50 7438.44 ms, p95 7882.47 ms, peak 0.565 GB, disk 552.9 MB (2.18x smaller)
+
+[cell 16] Table HW11.1, the GPTQ comparison, exactly the columns the brief asks for
+    Table HW11.1 - GPTQ comparison on Qwen/Qwen3-0.6B @ c1899de289a0, Wikitext2, Tesla T4
+                   Configuration           Quality metric p50 / p95 latency (ms)  Peak memory (GB)  Size on disk (MB)
+                 Base LLM (fp16) ppl 21.058 / loss 3.0473      2828.14 / 3965.19             1.210             1203.6
+    GPTQ-quantized (4-bit, g128) ppl 22.494 / loss 3.1133      7438.44 / 7882.47             0.565              552.9
+
+[cell 17] figure 1: where quantization helped and where it did not
+    <figure rendered inline>
+
+[cell 18] AG News, plus the length check that justifies truncating at 128 tokens
+    dataset                  fancyzhx/ag_news
+    classes                  ['World', 'Sports', 'Business', 'Sci/Tech']
+    train_available          120000
+    train_used               120000
+    test                     7600
+    test_class_counts        {'World': 1900, 'Sports': 1900, 'Business': 1900, 'Sci/Tech': 1900}
+    token_len_median         51
+    token_len_p95            81
+    token_len_max            217
+    pct_truncated_at_maxlen  0.75
+    maxlen                   128
+
+[cell 19] shared tokenisation and evaluation helpers, so teacher and student are scored identically
+    helpers ready; mixed precision: True
+
+[cell 20] the teacher: use the instructor folder if it is there, otherwise fine-tune one and save it
+    no teacher_model folder at /content/teacher_model; fine-tuning bert-base-uncased on AG News
+       teacher epoch 0 step     0/3750 loss 1.5212
+    Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:820.)
+      hist.append((ep, step, round(float(out.loss), 4)))
+       teacher epoch 0 step   200/3750 loss 0.4190
+       teacher epoch 0 step   400/3750 loss 0.1429
+       teacher epoch 0 step   600/3750 loss 0.3006
+       teacher epoch 0 step   800/3750 loss 0.3455
+       teacher epoch 0 step  1000/3750 loss 0.1140
+       teacher epoch 0 step  1200/3750 loss 0.0949
+       teacher epoch 0 step  1400/3750 loss 0.0688
+       teacher epoch 0 step  1600/3750 loss 0.0949
+       teacher epoch 0 step  1800/3750 loss 0.1497
+       teacher epoch 0 step  2000/3750 loss 0.2231
+       teacher epoch 0 step  2200/3750 loss 0.2664
+       teacher epoch 0 step  2400/3750 loss 0.2258
+       teacher epoch 0 step  2600/3750 loss 0.1412
+       teacher epoch 0 step  2800/3750 loss 0.1856
+       teacher epoch 0 step  3000/3750 loss 0.2312
+       teacher epoch 0 step  3200/3750 loss 0.2357
+       teacher epoch 0 step  3400/3750 loss 0.2446
+       teacher epoch 0 step  3600/3750 loss 0.0972
+    teacher: 109.5M params, fine-tuned bert-base-uncased in this notebook
+
+[cell 21] a classifier's id2label is often generic, so check the label order instead of assuming it
+    best label permutation (0, 1, 2, 3) at 94.46%, runner-up 51.76%
+    identity mapping is correct, so the teacher's head order matches ['World', 'Sports', 'Business', 'Sci/Tech']
+
+[cell 22] the teacher's own numbers, measured the same way the student's will be
+    teacher accuracy 94.46% on 7600 test examples
+       per class: {'World': 96.05, 'Sports': 98.89, 'Business': 90.21, 'Sci/Tech': 92.68}
+       latency p50 11.96 ms / p95 14.02 ms (batch 1), peak 1.205 GB, disk 438.7 MB
+
+[cell 23] extract teacher logits for every training sample once, so the seven student runs are cheap
+    teacher logits (120000, 4) in 14.9 min (134/s)
+    they agree with the training labels 96.12% of the time; a cache misaligned with the dataset would show about 25% here
+
+[cell 24] the loss, with the two properties that catch a wrong implementation asserted
+    KL with student == teacher: 0.00e+00  (must be ~0)
+       T=1     KL*T^2 = 0.5307
+       T=2     KL*T^2 = 0.6256
+       T=5     KL*T^2 = 0.6573
+       T=10    KL*T^2 = 0.6596
+    spread across temperatures 1.24x, so the T**2 factor is holding the term on one scale
+
+[cell 25] one training routine for every student, so the only thing that changes is T and alpha
+    student distilbert-base-uncased, 120000 train samples, 3750 steps per epoch
+
+[cell 26] the four temperatures, with the full log printed for the first one as the sample log
+       T=1 step     0/3750  loss 1.3135  ce 1.3754  kld 1.2517
+       T=1 step   250/3750  loss 0.2494  ce 0.3143  kld 0.1845
+       T=1 step   500/3750  loss 0.0833  ce 0.1376  kld 0.0291
+       T=1 step   750/3750  loss 0.1200  ce 0.1541  kld 0.0859
+       T=1 step  1000/3750  loss 0.1008  ce 0.1392  kld 0.0624
+       T=1 step  1250/3750  loss 0.1107  ce 0.1640  kld 0.0574
+       T=1 step  1500/3750  loss 0.0816  ce 0.1200  kld 0.0431
+       T=1 step  1750/3750  loss 0.0929  ce 0.1097  kld 0.0760
+       T=1 step  2000/3750  loss 0.1223  ce 0.1659  kld 0.0788
+       T=1 step  2250/3750  loss 0.1531  ce 0.2489  kld 0.0574
+       T=1 step  2500/3750  loss 0.1044  ce 0.1538  kld 0.0550
+       T=1 step  2750/3750  loss 0.1083  ce 0.1421  kld 0.0745
+       T=1 step  3000/3750  loss 0.1414  ce 0.2363  kld 0.0465
+       T=1 step  3250/3750  loss 0.0574  ce 0.0985  kld 0.0164
+       T=1 step  3500/3750  loss 0.1514  ce 0.1736  kld 0.1292
+    T=1     alpha=0.5  accuracy 94.24%  (5.7 min)
+    T=2     alpha=0.5  accuracy 94.18%  (5.7 min)
+    T=5     alpha=0.5  accuracy 94.01%  (5.7 min)
+    T=10    alpha=0.5  accuracy 94.14%  (5.7 min)
+    best temperature 1 at 94.24%; spread across the four 0.23 points
+
+[cell 27] retrain the best temperature under a second seed: the bar any gap above has to clear
+    T=1 under seed 1234: 94.05% vs 94.24% under seed 9015 -> run-to-run gap 0.19 points
+    paired McNemar between temperatures (b/c = disagreements each way):
+       T1    vs T2     -0.06 pts  b/c 67/63  p=0.7926  not distinguishable
+       T1    vs T5     -0.23 pts  b/c 80/63  p=0.1807  not distinguishable
+       T1    vs T10    -0.10 pts  b/c 86/79  p=0.6406  not distinguishable
+       T2    vs T5     -0.17 pts  b/c 67/54  p=0.2753  not distinguishable
+       T2    vs T10    -0.04 pts  b/c 77/74  p=0.8708  not distinguishable
+       T5    vs T10    +0.13 pts  b/c 51/61  p=0.3952  not distinguishable
+
+[cell 28] the loss-weighting sweep, with T fixed at the best temperature
+    alpha=0.25  T=1  accuracy 93.91%  (5.6 min)
+    alpha=0.5   T=1  accuracy 94.24%  (5.6 min)
+    alpha=0.75  T=1  accuracy 94.30%  (5.6 min)
+    best alpha 0.75 at 94.30%; spread 0.39 points
+    for reference, changing only the seed moved accuracy by 0.19 points
+    alpha=0.5 here repeats the temperature sweep's winner; they differ by +0.0000 points, so the training run is deterministic
+
+[cell 29] figure 2: loss trends during distillation, and what the two sweeps found
+    <figure rendered inline>
+
+[cell 30] a student trained on labels alone: without this there is no way to say distillation helped
+    labels only (alpha=1, no teacher): 94.28%
+    best distilled student:            94.30%
+    distillation is worth +0.02 points, against a run-to-run gap of 0.19; McNemar p=0.9332
+    best student: T=1, alpha=0.75, accuracy 94.30% vs teacher 94.46%
+       67.0M params (61% of the teacher), p50 4.5 ms, disk 268.6 MB
+
+[cell 31] Table HW11.2, the distillation comparison, kept separate from the GPTQ table on purpose
+    Table HW11.2 - distillation on AG News test (7600 examples), Tesla T4
+                                    Configuration Accuracy p50 / p95 latency (ms)  Peak memory (GB)  Size on disk (MB)
+                        Teacher (BERT-base, 109M)   94.46%          11.96 / 14.02             1.205              438.7
+    Best distilled student (T=1, alpha=0.75, 67M)   94.30%              4.5 / 5.4             0.865              268.6
+    accuracy retained 99.83% of the teacher's; latency p50 2.66x faster; disk 1.63x smaller
+
+[cell 32] where the compression hurts: per-class accuracy for both, and the class that loses most
+       class    n  teacher %  student %  change
+    Sci/Tech 1900      92.68      91.11   -1.57
+       World 1900      96.05      95.53   -0.52
+      Sports 1900      98.89      99.16    0.27
+    Business 1900      90.21      91.42    1.21
+    the class that degrades most is Sci/Tech: 92.68% to 91.11% (-1.57 points)
+
+[cell 33] five examples the teacher gets right and the student gets wrong, in the worst-hit class
+    55 Sci/Tech examples the teacher gets right and the student gets wrong. The 5 the student was most confident about:
+    1. true Sci/Tech | student said Business | 39 words
+       Unisys to lay off 1,400 workers Unisys Corp. plans to cut 1,400 jobs, primarily in general and administrative areas, and consolidate its office space worldwide, it announced Wednesday. The cuts represent 3.8 percent of the company's staff of 37,000.
+    2. true Sci/Tech | student said Business | 35 words
+       Microsoft finalises three-year government deal Hot on the heels of its 10-year strategic partnership with the London Borough of Newham, Microsoft is close to signing a new broad three-year public sector agreement with the government. 
+    3. true Sci/Tech | student said Business | 33 words
+       Report: IBM software executive to become CA CEO Computer Associates is set to name a recently departed IBM executive as its new chief executive officer, The Wall Street Journal reported online on Monday.
+    4. true Sci/Tech | student said Business | 40 words
+       Dell cuts prices on many corporate products Dell on Monday said it had cut prices by as much as fifth for a range of products aimed at US corporate customers, as the computer maker passed along savings from cheaper components.
+    5. true Sci/Tech | student said Business | 20 words
+       Flower power turns up the volume A Japanese company has come up with a way of turning flowers into loudspeakers.
+    across all 55 such examples the student predicted: {'World': 5, 'Sports': 1, 'Business': 49, 'Sci/Tech': 0}
+
+[cell 34] figure 3: the confusion matrices side by side, and the per-class gap between them
+    <figure rendered inline>
+
+[cell 35] everything measured, written once to disk so the write-up can quote it instead of retyping
+    # HW12 metrics (printed by the notebook)
+    device                     cuda
+    torch                      2.14.1+cu130
+    transformers               5.22.1
+    gptqmodel                  7.10.0
+    python                     3.13.16
+    platform                   Linux-6.6.159+-x86_64-with-glibc2.39
+    timestamp_utc              2026-11-24T19:29:00+00:00
+    name                       Tesla T4
+    memory_total_gb            15.64
+    capability                 7.5
+    ## Part 1 - GPTQ
+    model                      Qwen/Qwen3-0.6B
+    revision                   c1899de289a04d12100db370d81485cdf75e47ca
+    base_ppl                   21.058
+    gptq_ppl                   22.494
+    ppl_increase_pct           6.82
+    base_p50_ms                2828.14
+    gptq_p50_ms                7438.44
+    latency_ratio              0.38
+    disk_ratio                 2.18
+    ## Part 2 - distillation
+    teacher_acc                94.46
+    student_acc                94.3
+    accuracy_retained_pct      99.83
+    best_T                     1.0
+    best_alpha                 0.75
+    temp_spread                0.23
+    alpha_spread               0.39
+    seed_gap                   0.19
+    param_ratio                0.612
+    latency_ratio              2.66
+    worst_class                Sci/Tech
+    ce_only_acc                94.28
+    distillation_gain_points   0.02
+    ## Table HW11.1
+    {'Configuration': 'Base LLM (fp16)', 'Quality metric': 'ppl 21.058 / loss 3.0473', 'p50 / p95 latency (ms)': '2828.14 / 3965.19', 'Peak memory (GB)': 1.21, 'Size on disk (MB)': 1203.6}
+    {'Configuration': 'GPTQ-quantized (4-bit, g128)', 'Quality metric': 'ppl 22.494 / loss 3.1133', 'p50 / p95 latency (ms)': '7438.44 / 7882.47', 'Peak memory (GB)': 0.565, 'Size on disk (MB)': 552.9}
+    ## Table HW11.2
+    {'Configuration': 'Teacher (BERT-base, 109M)', 'Accuracy': '94.46%', 'p50 / p95 latency (ms)': '11.96 / 14.02', 'Peak memory (GB)': 1.205, 'Size on disk (MB)': 438.7}
+    {'Configuration': 'Best distilled student (T=1, alpha=0.75, 67M)', 'Accuracy': '94.30%', 'p50 / p95 latency (ms)': '4.5 / 5.4', 'Peak memory (GB)': 0.865, 'Size on disk (MB)': 268.6}
+
+[cell 36] bundle the artifacts, check nothing expected is missing, and hand the archive to the browser
+    hw12_submission_9015.zip  0.21 MB  5 files
+    sha256 0fef7e616239d12bf98e99e64ad25655
+       results.json                 32.1 KB
+       METRICS_fragment.md           2.0 KB
+       figure_1.png                 59.0 KB
+       figure_2.png                 91.6 KB
+       figure_3.png                 68.5 KB
+
